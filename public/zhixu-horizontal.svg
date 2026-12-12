@@ -1,0 +1,6 @@
+<svg width="224" height="56" viewBox="0 0 224 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="2" width="52" height="52" rx="15" fill="#1479A8"/>
+  <path d="M16 16H40V21.5H24.5L39 36V41H16V35.5H31.5L16 21V16Z" fill="white"/>
+  <path d="M27 11H32V45H27V11Z" fill="#8DE0D3"/>
+  <text x="68" y="36" fill="#123247" font-family="Arial, sans-serif" font-size="25" font-weight="700">知序教研</text>
+</svg>

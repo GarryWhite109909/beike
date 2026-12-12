@@ -1,0 +1,1164 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+/* Workbench chat (agent workbench surface): scoped .wbchat tokens + prose skin. */
+@import '../components/workbench/chat/workbench-chat.css';
+@import '../components/workbench/composer-input.css';
+
+/* Streamdown (AI sidebar markdown) styles itself with Tailwind utilities —
+   Tailwind must scan its dist so those classes get generated. */
+@source '../node_modules/streamdown/dist/*.js';
+@source '../node_modules/@streamdown/code/dist/*.js';
+@source '../node_modules/@streamdown/math/dist/*.js';
+@source "../node_modules/@openmaic/renderer/dist/**/*.{js,cjs}";
+/* slide-renderer-demo is gitignored (local sandbox), which makes Tailwind v4's
+   auto source detection skip it. Re-include it explicitly so the demo's
+   Tailwind classes (e.g. bg-violet-600) still get generated. */
+@source "./slide-renderer-demo/**/*.{tsx,ts,jsx,js}";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
+
+:root {
+  /* Inter is loaded from @fontsource in app/layout.tsx, which declares one
+     @font-face per unicode subset. Previously this came from next/font wrapping
+     a single latin-only file, which left Cyrillic and Vietnamese text to OS
+     fallback fonts. */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #1479a8;
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.58 0.22 27);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.809 0.105 251.813);
+  --chart-2: oklch(0.623 0.214 259.815);
+  --chart-3: oklch(0.546 0.245 262.881);
+  --chart-4: oklch(0.488 0.243 264.376);
+  --chart-5: oklch(0.424 0.199 265.638);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: #49b4cf;
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.371 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.809 0.105 251.813);
+  --chart-2: oklch(0.623 0.214 259.815);
+  --chart-3: oklch(0.546 0.245 262.881);
+  --chart-4: oklch(0.488 0.243 264.376);
+  --chart-5: oklch(0.424 0.199 265.638);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    /* Always render the vertical scrollbar so layout doesn't horizontally
+       shift when content grows/shrinks across the viewport-height threshold
+       (e.g. expanding/collapsing recent classrooms). scrollbar-gutter:
+       stable doesn't cover every browser/config combo we see, so fall back
+       to forcing overflow-y: scroll as well. */
+    scrollbar-gutter: stable;
+    overflow-y: scroll;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  .educator-home {
+    min-height: 100dvh;
+    color: #123247;
+    background: #f5f9fb;
+    font-family: var(--font-sans);
+  }
+
+  .dark .educator-home {
+    color: #e8f4f7;
+    background: #0b1720;
+  }
+
+  .educator-header {
+    height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 5vw;
+    border-bottom: 1px solid #dce9ee;
+    background: rgb(245 249 251 / 88%);
+    backdrop-filter: blur(14px);
+    position: relative;
+    z-index: 2;
+  }
+  .dark .educator-header {
+    border-color: #203642;
+    background: rgb(11 23 32 / 88%);
+  }
+  .educator-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: inherit;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+  .educator-brand:hover {
+    color: #1479a8;
+  }
+  .educator-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .educator-nav {
+    display: flex;
+    gap: 30px;
+    margin-left: auto;
+    margin-right: 34px;
+    font-size: 13px;
+    color: #527080;
+  }
+  .dark .educator-nav {
+    color: #9bb3bf;
+  }
+  .educator-nav a:hover {
+    color: #1479a8;
+  }
+  .educator-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .icon-button {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #cbdfe6;
+    border-radius: 9px;
+    background: transparent;
+    color: #527080;
+    cursor: pointer;
+  }
+  .dark .icon-button {
+    border-color: #35515e;
+    color: #acd0d8;
+  }
+  .header-cta,
+  .primary-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #1479a8;
+    color: white;
+    border-radius: 9px;
+    padding: 10px 15px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 7px 18px rgb(20 121 168 / 20%);
+  }
+  .header-cta:hover,
+  .primary-cta:hover {
+    background: #0d648d;
+  }
+  .educator-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr);
+    gap: 7vw;
+    align-items: center;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 92px 5vw 104px;
+  }
+  .hero-copy {
+    max-width: 650px;
+  }
+  .eyebrow,
+  .section-kicker {
+    color: #1479a8;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .eyebrow-dot,
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #4ab6a3;
+    box-shadow: 0 0 0 4px rgb(74 182 163 / 15%);
+  }
+  .hero-copy h1 {
+    margin: 22px 0 20px;
+    font-size: clamp(42px, 5.1vw, 72px);
+    line-height: 1.08;
+    letter-spacing: -0.055em;
+    font-weight: 740;
+  }
+  .hero-copy h1 em {
+    color: #1479a8;
+    font-style: normal;
+  }
+  .dark .hero-copy h1 em {
+    color: #66c4d5;
+  }
+  .hero-copy > p {
+    max-width: 540px;
+    color: #5c7582;
+    font-size: 16px;
+    line-height: 1.85;
+  }
+  .dark .hero-copy > p {
+    color: #a7c0ca;
+  }
+  .hero-buttons {
+    display: flex;
+    gap: 13px;
+    align-items: center;
+    margin-top: 30px;
+  }
+  .secondary-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 4px;
+    color: #527080;
+    font-size: 13px;
+  }
+  .secondary-cta:hover {
+    color: #1479a8;
+  }
+  .hero-meta {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 34px;
+    color: #78909a;
+    font-size: 11px;
+  }
+  .meta-divider {
+    width: 1px;
+    height: 12px;
+    background: #cbdfe6;
+  }
+  .hero-panel {
+    padding: 24px;
+    border: 1px solid #cfe2e8;
+    border-radius: 16px;
+    background: rgb(255 255 255 / 78%);
+    box-shadow: 0 24px 60px rgb(27 91 112 / 10%);
+  }
+  .dark .hero-panel {
+    border-color: #2a4956;
+    background: #112631;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 25%);
+  }
+  .panel-topline,
+  .chart-label {
+    display: flex;
+    justify-content: space-between;
+    color: #527080;
+    font-size: 11px;
+  }
+  .dark .panel-topline,
+  .dark .chart-label {
+    color: #a4c2cb;
+  }
+  .panel-topline > span:first-child {
+    font-weight: 700;
+    color: #123247;
+    font-size: 13px;
+  }
+  .dark .panel-topline > span:first-child {
+    color: #e8f4f7;
+  }
+  .panel-date {
+    color: #8aa0a8;
+  }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 22px 0 14px;
+  }
+  .metric {
+    padding: 13px 12px;
+    border: 1px solid #e3eef1;
+    border-radius: 10px;
+    background: #f8fbfc;
+  }
+  .dark .metric {
+    border-color: #25414c;
+    background: #0d202a;
+  }
+  .metric span,
+  .metric small {
+    display: block;
+    color: #78909a;
+    font-size: 10px;
+  }
+  .metric strong {
+    display: block;
+    margin: 7px 0 4px;
+    font-size: 24px;
+    letter-spacing: -0.04em;
+  }
+  .metric strong span {
+    display: inline;
+    color: inherit;
+    font-size: 14px;
+  }
+  .metric small.positive {
+    color: #299b83;
+  }
+  .metric small.warning {
+    color: #b27b38;
+  }
+  .insight-card {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 13px;
+    border-radius: 10px;
+    background: #eaf6f7;
+    color: #123247;
+  }
+  .dark .insight-card {
+    background: #163843;
+    color: #e8f4f7;
+  }
+  .insight-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    color: #1479a8;
+    background: #d5eff0;
+  }
+  .insight-card > div:nth-child(2) {
+    flex: 1;
+  }
+  .insight-card b {
+    font-size: 12px;
+  }
+  .insight-card p {
+    margin-top: 3px;
+    color: #5b7a83;
+    font-size: 11px;
+  }
+  .dark .insight-card p {
+    color: #a4c2cb;
+  }
+  .mini-chart {
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid #e3eef1;
+  }
+  .dark .mini-chart {
+    border-color: #25414c;
+  }
+  .bars {
+    display: flex;
+    align-items: end;
+    gap: 11px;
+    height: 90px;
+    padding: 14px 8px 0;
+  }
+  .bars i {
+    flex: 1;
+    border-radius: 4px 4px 2px 2px;
+    background: #b9dce3;
+  }
+  .bars i.current {
+    background: #1479a8;
+  }
+  .capability-section,
+  .workflow-section {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 30px 5vw 92px;
+  }
+  .workflow-section {
+    padding-top: 70px;
+    border-top: 1px solid #dce9ee;
+  }
+  .dark .workflow-section {
+    border-color: #203642;
+  }
+  .section-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 30px;
+    margin-bottom: 28px;
+  }
+  .section-heading h2 {
+    margin-top: 9px;
+    font-size: 29px;
+    letter-spacing: -0.04em;
+  }
+  .section-note {
+    color: #78909a;
+    font-size: 11px;
+  }
+  .action-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 13px;
+  }
+  .action-card {
+    min-height: 215px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    border: 1px solid #d8e7eb;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 70%);
+    transition:
+      transform 0.2s,
+      border-color 0.2s,
+      box-shadow 0.2s;
+  }
+  .dark .action-card {
+    border-color: #27414d;
+    background: #112631;
+  }
+  .action-card:hover {
+    transform: translateY(-4px);
+    border-color: #72bfca;
+    box-shadow: 0 16px 32px rgb(20 121 168 / 12%);
+  }
+  .action-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    margin-bottom: auto;
+    border-radius: 9px;
+  }
+  .blue .action-icon {
+    color: #1479a8;
+    background: #dff2f4;
+  }
+  .teal .action-icon {
+    color: #19967e;
+    background: #dcf3ec;
+  }
+  .gold .action-icon {
+    color: #ae7b28;
+    background: #f8efd8;
+  }
+  .slate .action-icon {
+    color: #54718c;
+    background: #e4edf4;
+  }
+  .action-arrow {
+    position: absolute;
+    top: 23px;
+    right: 20px;
+    color: #78909a;
+  }
+  .action-card h3 {
+    margin-top: 18px;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .action-card p {
+    min-height: 42px;
+    margin-top: 7px;
+    color: #718893;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .action-link {
+    margin-top: 15px;
+    color: #1479a8;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .pipeline-step {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .pipeline-number {
+    color: #1479a8;
+    font-family: var(--font-geist-mono);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .pipeline-step b {
+    font-size: 14px;
+  }
+  .pipeline-step p {
+    margin-top: 6px;
+    color: #78909a;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .pipeline-line {
+    position: absolute;
+    top: 7px;
+    right: 12px;
+    width: calc(100% - 110px);
+    height: 1px;
+    background: #cfe2e8;
+    transform: translateX(100%);
+  }
+  .dark .pipeline-line {
+    background: #2a4956;
+  }
+  .workflow-footnote {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 35px;
+    padding: 13px 15px;
+    border-left: 3px solid #65b9bf;
+    color: #5d7882;
+    background: #eaf6f7;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .dark .workflow-footnote {
+    color: #a4c2cb;
+    background: #12323b;
+  }
+  .educator-footer {
+    display: flex;
+    justify-content: space-between;
+    padding: 22px 5vw 28px;
+    color: #8aa0a8;
+    border-top: 1px solid #dce9ee;
+    font-size: 11px;
+  }
+  .dark .educator-footer {
+    border-color: #203642;
+  }
+  .educator-footer span:last-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  @media (max-width: 900px) {
+    .educator-nav {
+      display: none;
+    }
+    .educator-hero {
+      grid-template-columns: 1fr;
+      padding-top: 65px;
+    }
+    .hero-panel {
+      max-width: 620px;
+    }
+    .action-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+  @media (max-width: 560px) {
+    .educator-header {
+      padding: 0 20px;
+    }
+    .header-cta {
+      padding: 9px 10px;
+    }
+    .educator-hero,
+    .capability-section,
+    .workflow-section {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+    .hero-copy h1 {
+      font-size: 43px;
+    }
+    .hero-buttons {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+    .metric-grid,
+    .action-grid,
+    .pipeline {
+      grid-template-columns: 1fr 1fr;
+    }
+    .pipeline {
+      gap: 22px 12px;
+    }
+    .pipeline-line {
+      display: none;
+    }
+    .section-heading {
+      align-items: flex-start;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .educator-footer {
+      padding-left: 20px;
+      padding-right: 20px;
+      gap: 10px;
+      flex-direction: column;
+    }
+  }
+  /* Radix modal overlays wrap with `react-remove-scroll`, which compensates
+     for the removed page scrollbar by adding right-side body spacing. This
+     app already reserves the scrollbar gutter on <html> (above), so that
+     extra compensation creates a visible horizontal layout shift when opening
+     Settings on the homepage/classroom shells. Keep Radix's modal focus and
+     interaction locking, but neutralize only the redundant gap compensation. */
+  body[data-maic-editor='true'],
+  body[data-scroll-locked] {
+    padding-right: 0 !important;
+    margin-right: 0 !important;
+  }
+}
+/* ProseMirror Editor Styles */
+.prosemirror-editor {
+  cursor: text;
+}
+
+/* ProseMirror inserts this zero-size caret helper after inline atoms.
+   Tailwind preflight sets `img { display: block }`, which would open a new
+   line. Playback's text element does not use `.prosemirror-editor`. */
+.prosemirror-editor img.ProseMirror-separator {
+  display: inline !important;
+  border: none !important;
+  margin: 0 !important;
+}
+
+/* The slide editor draws a text element's frame via the renderer's Operate
+   layer. The focused contenteditable must not also paint a UA focus ring on
+   top of it (the base `* { @apply outline-ring/50 }` rule gives every focused
+   element an outline). `.prosemirror-editor` is an editor-only class —
+   playback's BaseTextElement never carries it, so playback is unaffected. */
+.prosemirror-editor :focus,
+.prosemirror-editor :focus-visible {
+  outline: none;
+}
+
+/* Tailwind's preflight resets `list-style: none` and `padding: 0` on
+   `<ul>`/`<ol>`. The text element's `bulletList` / `orderedList` commands
+   genuinely wrap content in `<ul><li>` / `<ol><li>`, but without those
+   resets undone no marker would be visible. `!important` defeats any
+   layered preflight specificity we'd otherwise have to chase.
+
+   `.editable-element-text` is the PLAYBACK text wrapper, rendered for every
+   classroom/playback user — not just in the editor. So its rules MUST be
+   scoped to editor mode (`body[data-maic-editor='true']`, set by
+   EditChromeRoot while Pro mode is mounted) to keep flag-off playback
+   rendering byte-unchanged: the editor surface isn't GA yet, so playback
+   display of editor-authored lists is deferred. Scoping keeps list markers
+   visible while editing (the user needs to see their bullets) without
+   altering how the same wrapper renders during normal playback for all
+   users. `.prosemirror-editor` is an editor-only class already (playback's
+   BaseTextElement never carries it), so it stays unscoped. */
+body[data-maic-editor='true'] .editable-element-text ul,
+.prosemirror-editor ul {
+  list-style: disc outside !important;
+  padding-inline-start: 1.5rem !important;
+}
+body[data-maic-editor='true'] .editable-element-text ol,
+.prosemirror-editor ol {
+  list-style: decimal outside !important;
+  padding-inline-start: 1.5rem !important;
+}
+body[data-maic-editor='true'] .editable-element-text li,
+.prosemirror-editor li {
+  display: list-item !important;
+}
+
+/* Compact react-colorful for the slide editor's color popover. Defaults are
+   a 200×200 square with a thick separator — we squeeze it tight + round it
+   so the popover feels intentional, not stock. */
+.color-picker .react-colorful {
+  width: 100%;
+  height: auto;
+}
+.color-picker .react-colorful__saturation {
+  height: 128px;
+  border-radius: 6px;
+  border-bottom: none;
+}
+.color-picker .react-colorful__hue {
+  height: 10px;
+  margin-top: 10px;
+  border-radius: 999px;
+}
+.color-picker .react-colorful__pointer {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+}
+
+.prosemirror-editor.format-painter {
+  cursor:
+    url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjYiIGhlaWdodD0iMTYiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTcuMzUuMDEybC0uMDY2Ljk5OGE1LjI3MSA1LjI3MSAwIDAwLTEuMTg0LjA2IDMuOCAzLjggMCAwMC0uOTMzLjQ3MmMtLjQ0LjM1Ni0uNzgzLjgxMS0uOTk4IDEuMzI0bC4wMTgtLjAzNnY1LjEySDEuMDR2Ljk4aC0xLjA0bC0uMDAyIDQuMTVjLjE4Ny40MjYuNDYuODEuNzkxIDEuMTE3bC4xNzUuMTUyYy4yOTMuMjA4LjYxNS4zNzMuODkuNDcyLjQxLjA4Mi44My4xMTIgMS4yNDkuMDlsLjA1Ny45OTlhNi4wNjMgNi4wNjMgMCAwMS0xLjU4OC0uMTI5IDQuODM2IDQuODM2IDAgMDEtMS4yNS0uNjQ3IDQuNDYzIDQuNDYzIDAgMDEtLjgzOC0uODgzYy0uMjI0LjMzMi0uNS42NDItLjgyNC45MjdhNC4xMSA0LjExIDAgMDEtMS4zMDUuNjMzQTYuMTI2IDYuMTI2IDAgMDEwIDE1LjkwOWwuMDY4LS45OTdjLjQyNC4wMjYuODUtLjAwMSAxLjIxNy0uMDcuMzM2LS4wOTkuNjUxLS4yNTQuODk0LS40My40My0uMzguNzY1LS44NDcuOTgyLTEuMzY4bC0uMDA1LjAxNFY4LjkzSDIuMTE1di0uOThoMS4wNFYyLjg2MmEzLjc3IDMuNzcgMCAwMC0uNzc0LTEuMTY3bC0uMTY1LS4xNTZhMy4wNjQgMy4wNjQgMCAwMC0uODgtLjQ0OEE1LjA2MiA1LjA2MiAwIDAwLjA2NyAxLjAxTDAgLjAxMmE2LjE0IDYuMTQgMCAwMTEuNTkyLjExYy40NTMuMTM1Ljg3Ny4zNDUgMS4yOS42NS4zLjI2NS41NjUuNTY0Ljc4Ny44OS4yMzMtLjMzMS41Mi0uNjM0Ljg1My0uOTA0YTQuODM1IDQuODM1IDAgMDExLjMtLjY0OEE2LjE1NSA2LjE1NSAwIDAxNy4zNS4wMTJ6IiBmaWxsPSIjMEQwRDBEIi8+PHBhdGggZD0iTTE3LjM1IDE0LjVsNC41LTQuNS02LTZjLTIgMi0zIDItNS41IDIuNS40IDMuMiA0LjgzMyA2LjY2NyA3IDh6bTQuNTg4LTQuNDkzYS4zLjMgMCAwMC40MjQgMGwuNjgtLjY4YTEuNSAxLjUgMCAwMDAtMi4xMjJMMjEuNjkgNS44NTNsMi4wMjUtMS41ODNhMS42MjkgMS42MjkgMCAxMC0yLjI3OS0yLjI5NmwtMS42MDMgMi4wMjItMS4zNTctMS4zNTdhMS41IDEuNSAwIDAwLTIuMTIxIDBsLS42OC42OGEuMy4zIDAgMDAwIC40MjVsNi4yNjMgNi4yNjN6IiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTE1Ljg5MiAzLjk2MnMtMS4wMyAxLjIwMi0yLjQ5NCAxLjg5Yy0xLjAwNi40NzQtMi4xOC41ODYtMi43MzQuNjI3LS4yLjAxNS0uMzQ0LjIxLS4yNzYuMzk5LjI5Mi44MiAxLjExMiAyLjggMi42NTggNC4zNDYgMi4xMjYgMi4xMjcgMy42NTggMi45NjggNC4xNDIgMy4yMDMuMS4wNDguMjE0LjAzLjI5OC0uMDQyLjM4Ni0uMzI1IDEuNS0xLjI3NyAyLjIxLTEuOTg2Ljg5Mi0uODg5IDIuMTg3LTIuNDQ3IDIuMTg3LTIuNDQ3bS40NzkuMDU1YS4zLjMgMCAwMS0uNDI0IDBsLTYuMjY0LTYuMjYzYS4zLjMgMCAwMTAtLjQyNWwuNjgtLjY4YTEuNSAxLjUgMCAwMTIuMTIyIDBsMS4zNTcgMS4zNTcgMS42MDMtMi4wMjJhMS42MjkgMS42MjkgMCAxMTIuMjggMi4yOTZMMjEuNjkgNS44NTNsMS4zNTIgMS4zNTJhMS41IDEuNSAwIDAxMCAyLjEyMmwtLjY4LjY4eiIgc3Ryb2tlPSIjMzMzIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+')
+      2 5,
+    default !important;
+}
+
+/* Animation for audio visualizer */
+@keyframes wave {
+  0%,
+  100% {
+    height: 30%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+
+/* Breathing bars for presentation speech bubbles (parent is h-3.5 = 14px) */
+@keyframes breathing-bar-1 {
+  0%,
+  100% {
+    height: 3px;
+  }
+  50% {
+    height: 14px;
+  }
+}
+@keyframes breathing-bar-2 {
+  0%,
+  100% {
+    height: 6px;
+  }
+  50% {
+    height: 14px;
+  }
+}
+@keyframes breathing-bar-3 {
+  0%,
+  100% {
+    height: 3px;
+  }
+  50% {
+    height: 11px;
+  }
+}
+
+/* Hide scrollbar by default, show on hover */
+@utility scrollbar-hide {
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* PBL v2 workspace scrollbars: scoped so the rest of OpenMAIC keeps native behavior. */
+[data-pbl-workspace='true'] .pbl-v2-scrollbar,
+[data-pbl-workspace='true'] .pbl-v2-scroll-fade {
+  scrollbar-color: rgb(224 231 255 / 0.44) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-scrollbar::-webkit-scrollbar,
+[data-pbl-workspace='true'] .pbl-v2-scroll-fade::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-scrollbar::-webkit-scrollbar-track,
+[data-pbl-workspace='true'] .pbl-v2-scroll-fade::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-scrollbar::-webkit-scrollbar-corner,
+[data-pbl-workspace='true'] .pbl-v2-scroll-fade::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-scrollbar::-webkit-scrollbar-thumb,
+[data-pbl-workspace='true'] .pbl-v2-scroll-fade::-webkit-scrollbar-thumb {
+  background-color: rgb(224 231 255 / 0.38);
+  background: linear-gradient(
+      180deg,
+      rgb(224 231 255 / 0.08) 0,
+      rgb(224 231 255 / 0.26) 15%,
+      rgb(199 210 254 / 0.5) 34%,
+      rgb(165 243 252 / 0.42) 52%,
+      rgb(199 210 254 / 0.5) 70%,
+      rgb(224 231 255 / 0.26) 86%,
+      rgb(224 231 255 / 0.08) 100%
+    )
+    content-box;
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  min-height: 48px;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    0 0 12px rgb(125 211 252 / 0.16);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-scrollbar::-webkit-scrollbar-thumb:hover,
+[data-pbl-workspace='true'] .pbl-v2-scroll-fade::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+      180deg,
+      rgb(224 231 255 / 0.12) 0,
+      rgb(224 231 255 / 0.34) 14%,
+      rgb(216 203 255 / 0.62) 32%,
+      rgb(165 243 252 / 0.5) 52%,
+      rgb(216 203 255 / 0.62) 70%,
+      rgb(224 231 255 / 0.34) 86%,
+      rgb(224 231 255 / 0.12) 100%
+    )
+    content-box;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown {
+  color: rgb(51 65 85);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown :where(p, li, blockquote) {
+  color: rgb(51 65 85);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown :where(strong, b) {
+  color: rgb(15 23 42);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown :where(code):not(pre code) {
+  background: rgb(226 232 240 / 0.9);
+  border: 1px solid rgb(148 163 184 / 0.28);
+  border-radius: 0.375rem;
+  color: rgb(30 41 59);
+  font-weight: 600;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown div[data-streamdown='code-block'] {
+  border-color: rgb(148 163 184 / 0.22);
+  box-shadow: 0 12px 24px rgb(15 23 42 / 0.16);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown div[data-streamdown='code-block-body'],
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown div[data-streamdown='code-block-body'] pre {
+  background: rgb(15 23 42) !important;
+  color: rgb(248 250 252) !important;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-light-card-markdown div[data-streamdown='code-block-body'] code,
+[data-pbl-workspace='true']
+  .pbl-v2-light-card-markdown
+  div[data-streamdown='code-block-body']
+  span {
+  color: rgb(248 250 252) !important;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-task-review-markdown :where(code):not(pre code) {
+  background: rgb(255 255 255 / 0.34);
+  border: 1px solid rgb(165 180 252 / 0.34);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 6px 14px rgb(51 65 85 / 0.1);
+  color: rgb(36 50 76);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-task-review-markdown :where(li)::marker {
+  color: rgb(99 102 241 / 0.65);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-instructor-bubble {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(147 197 253 / 0.2);
+  background:
+    radial-gradient(circle at 8% 0%, rgb(157 140 255 / 0.16), transparent 34%),
+    radial-gradient(circle at 96% 15%, rgb(34 211 238 / 0.1), transparent 30%),
+    linear-gradient(145deg, rgb(22 35 62 / 0.78), rgb(17 31 56 / 0.72) 58%, rgb(15 28 50 / 0.8));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.025),
+    0 18px 42px rgb(3 10 26 / 0.32),
+    0 0 34px rgb(96 165 250 / 0.08);
+  backdrop-filter: blur(18px);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-instructor-bubble::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(165 180 252 / 0.55),
+    rgb(103 232 249 / 0.34),
+    transparent
+  );
+}
+
+[data-pbl-workspace='true'] .pbl-v2-instructor-bubble::after {
+  content: '';
+  position: absolute;
+  right: -48px;
+  top: -48px;
+  height: 120px;
+  width: 120px;
+  border-radius: 999px;
+  background: rgb(125 211 252 / 0.08);
+  filter: blur(20px);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-instructor-bubble > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-instructor-label {
+  color: rgb(165 180 252 / 0.82);
+  letter-spacing: 0.04em;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-task-review-shell {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(199 210 254 / 0.55);
+  background:
+    radial-gradient(circle at 12% 0%, rgb(167 139 250 / 0.26), transparent 34%),
+    radial-gradient(circle at 92% 12%, rgb(103 232 249 / 0.2), transparent 28%),
+    linear-gradient(
+      145deg,
+      rgb(245 243 255 / 0.7),
+      rgb(239 246 255 / 0.5) 54%,
+      rgb(236 254 255 / 0.56)
+    );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 20px 54px rgb(3 10 26 / 0.3),
+    0 0 0 1px rgb(139 92 246 / 0.12),
+    0 0 42px rgb(99 102 241 / 0.14);
+  backdrop-filter: blur(20px) saturate(1.08);
+}
+
+[data-pbl-workspace='true'] .pbl-v2-task-review-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.5), transparent 34%),
+    linear-gradient(90deg, rgb(167 139 250 / 0.72), rgb(103 232 249 / 0.42), transparent) top / 100%
+      1px no-repeat;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-task-review-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-pbl-workspace='true'] .pbl-v2-task-review-card {
+  border: 1px solid rgb(199 210 254 / 0.52);
+  background:
+    linear-gradient(
+      145deg,
+      rgb(255 255 255 / 0.48),
+      rgb(238 242 255 / 0.34),
+      rgb(236 254 255 / 0.3)
+    ),
+    rgb(255 255 255 / 0.2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.58),
+    0 16px 38px rgb(4 20 28 / 0.14),
+    0 0 30px rgb(129 140 248 / 0.12);
+  backdrop-filter: blur(12px) saturate(1.05);
+}
+
+/* Shimmer sweep for skeleton loading */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Breathing animation for interactive mode button */
+@keyframes interactive-mode-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.08);
+  }
+}
+
+/* PBL v2 — thinking dots pulse (wider swing for visibility on dark bg) */
+@keyframes think-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+
+/* Cursor-style "Thinking…" indicator: a bright band sweeps left→right across
+   muted text (gradient clipped to glyphs). Used by the AI sidebar while the
+   agent run streams and nothing has arrived yet. */
+@keyframes ai-thinking-shimmer {
+  0% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+.ai-thinking-shimmer {
+  background: linear-gradient(
+    100deg,
+    var(--muted-foreground) 0%,
+    var(--muted-foreground) 40%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 60%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: ai-thinking-shimmer 1.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-thinking-shimmer {
+    animation: none;
+    color: var(--muted-foreground);
+    -webkit-text-fill-color: var(--muted-foreground);
+  }
+}
+
+/* Opt in at fixed edges; do not pad the body or double-count in nested panels. */
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+}
+
+/*
+ * iOS zooms the whole page when a field it focuses has text under 16px, and it
+ * never zooms back out on its own — the page is left scaled and the reader has
+ * to pinch it home. Every text field on a phone gets the 16px floor, whatever
+ * size the layout asks for on a desktop; a field that is deliberately 13px on a
+ * wide screen is still readable at 16px on a narrow one.
+ *
+ * `!important` on purpose: field sizes are set per component (13px, 13.5px, …)
+ * with utility classes and inline styles, and this has to win without an audit
+ * of every one of them. It is a floor only: a field already above 16px keeps
+ * its own size.
+ */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea,
+  .composer-input[contenteditable='true'],
+  select {
+    font-size: max(16px, 0.9em) !important;
+  }
+}
