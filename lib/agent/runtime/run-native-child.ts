@@ -42,11 +42,18 @@ export interface RunNativeChildOptions {
   history?: AgentMessage[];
   transformContext?: BuildAgentOptions['transformContext'];
   toolObserver?: BuildAgentOptions['toolObserver'];
+  executionProfile?: BuildAgentOptions['executionProfile'];
+  permissionBroker?: BuildAgentOptions['permissionBroker'];
+  artifactStore?: BuildAgentOptions['artifactStore'];
   abortSignal?: AbortSignal;
   timeoutMs?: number;
   maxProviderTransports?: number;
+  /** Observer for every agent event; failures are ignored and never change the child run. */
+  onEvent?: (event: AgentEvent) => void;
   onVisibleTextDelta?: (delta: string) => Promise<string> | string;
   onDispatchedAction?: () => void;
+  /** Receives a live steering function once the child agent exists. */
+  onSteerReady?: (steer: (text: string) => void) => void;
 }
 
 function terminalMessage(stopReason: 'error' | 'aborted', message: string): AssistantMessage {
@@ -253,6 +260,9 @@ export async function runNativeChild(opts: RunNativeChildOptions): Promise<Nativ
     history: opts.history,
     transformContext: opts.transformContext,
     toolObserver: opts.toolObserver,
+    ...(opts.executionProfile ? { executionProfile: opts.executionProfile } : {}),
+    ...(opts.permissionBroker ? { permissionBroker: opts.permissionBroker } : {}),
+    ...(opts.artifactStore ? { artifactStore: opts.artifactStore } : {}),
     afterToolCall: (context) => {
       if (
         !context.isError &&
@@ -268,7 +278,28 @@ export async function runNativeChild(opts: RunNativeChildOptions): Promise<Nativ
   });
   const initialMessageCount = child.state.messages.length;
 
+  if (opts.onSteerReady) {
+    // Steering injects a user message into the running pi loop (same
+    // mechanism the main session uses for follow-ups). Ignored once the child
+    // has finished or its settlement is already claimed.
+    opts.onSteerReady((text: string) => {
+      if (settlementOwner || runFinished) return;
+      child.steer({
+        role: 'user',
+        content: [{ type: 'text', text }],
+        timestamp: Date.now(),
+      } as unknown as AgentMessage);
+    });
+  }
+
   const unsubscribe = child.subscribe(async (event: AgentEvent, signal) => {
+    if (opts.onEvent) {
+      try {
+        opts.onEvent(event);
+      } catch {
+        // Observers cannot alter the child run.
+      }
+    }
     if (event.type === 'agent_end') {
       runFinished = true;
       return;

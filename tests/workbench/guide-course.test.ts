@@ -43,8 +43,8 @@ import {
 import { resolveCourseChatBootstrap } from '@/lib/workbench/course-chat-bootstrap';
 
 const doc = {
-  stage: { id: 'guide-openmaic-zh', name: '5 分钟学会用 OpenMAIC' },
-  scenes: [{ id: 'scene-p1', stageId: 'guide-openmaic-zh', type: 'slide' }],
+  stage: { id: 'guide-zhixu-zh', name: '5 分钟学会用知序教研' },
+  scenes: [{ id: 'scene-p1', stageId: 'guide-zhixu-zh', type: 'slide' }],
 };
 
 beforeEach(() => {

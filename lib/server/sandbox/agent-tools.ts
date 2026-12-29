@@ -8,6 +8,13 @@ import type { OwnerPrincipal } from '@/lib/server/identity/types';
 import { SandboxError, sandboxInvalid } from '@/lib/sandbox/errors';
 import { assertSandboxId, SandboxService } from './service';
 import { WORKSPACE_ROOT, workspacePath } from './workspace-archive';
+import { buildSandboxFsTools } from './agent-fs-tools';
+import {
+  normalizeSandboxExecutionResult,
+  type ExecutionResult,
+  type Executor,
+} from '@/lib/server/agent-runtime/execution-contract';
+import { ExecutorRegistry } from '@/lib/server/agent-runtime/executor-registry';
 
 export interface SandboxToolScope {
   /** Host-selected session/environment, never arguments supplied by the model. */
@@ -36,11 +43,54 @@ const RUN = Type.Object({
   command: Type.String({ minLength: 1, maxLength: 32_768 }),
   cwd: Type.Optional(PATH),
   timeoutMs: Type.Optional(Type.Integer({ minimum: 100, maximum: 3_600_000 })),
+  waitMs: Type.Optional(
+    Type.Integer({
+      minimum: 0,
+      maximum: 30_000,
+      description:
+        'Wait up to this many milliseconds for the command to finish before returning (poll interval grows up to 2s; default 0 returns immediately).',
+    }),
+  ),
 });
 const COMMAND = Type.Object({
   commandId: Type.String({ description: 'ID returned by sandbox_run.' }),
 });
 const WINDOW = 8000;
+const COMMAND_WAIT_LIMIT_MS = 30_000;
+const TERMINAL_COMMAND_STATES = new Set(['exited', 'cancelled', 'timed_out', 'failed']);
+
+/** Keep the beginning and end of long command output; the tail usually carries the failure. */
+function clipOutput(text: string): { text: string; truncated: boolean } {
+  if (text.length <= WINDOW) return { text, truncated: false };
+  const head = Math.floor(WINDOW * 0.4);
+  const tail = Math.max(0, WINDOW - head - 48);
+  const omitted = text.length - head - tail;
+  return {
+    text:
+      text.slice(0, head) +
+      `\n... [${omitted} characters omitted] ...\n` +
+      (tail ? text.slice(text.length - tail) : ''),
+    truncated: true,
+  };
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('aborted'));
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error('aborted'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 function operationId(scope: SandboxToolScope, toolCallId: string): string {
   if (!toolCallId) throw sandboxInvalid('A stable tool call ID is required.');
@@ -55,17 +105,81 @@ export function buildSandboxTools(scope: SandboxToolScope): AgentTool<never, nev
   assertSandboxId(scope.environmentId);
   if (!scope.sessionId) throw sandboxInvalid('A host session scope is required.');
 
+  const executorRegistry = new ExecutorRegistry([
+    {
+      id: 'project-sandbox',
+      route: 'sandbox',
+      capabilities: {
+        network: 'disabled',
+        isolation: 'isolated',
+        background: true,
+        cancellation: true,
+        resourceUsage: false,
+      },
+      async run(request) {
+        const service = scope.resolveService
+          ? await scope.resolveService()
+          : scope.resolvePrincipal
+            ? await SandboxService.forOwner(await scope.resolvePrincipal())
+            : (() => {
+                throw sandboxInvalid('Sandbox authorization resolver is required.');
+              })();
+        const operationId = request.operationId;
+        if (!operationId) throw sandboxInvalid('A stable sandbox operation ID is required.');
+        const started = await service.startCommand(scope.environmentId, {
+          requestId: operationId,
+          command: request.command,
+          ...(request.cwd ? { cwd: request.cwd } : {}),
+          ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
+        });
+        const waitMs =
+          typeof request.metadata?.waitMs === 'number' ? request.metadata.waitMs : 0;
+        const deadline = Date.now() + waitMs;
+        let result = { ...started, id: started.id || operationId };
+        let delay = 300;
+        while (!TERMINAL_COMMAND_STATES.has(result.state) && Date.now() < deadline) {
+          await sleep(Math.min(delay, Math.max(1, deadline - Date.now())), request.signal);
+          result = await service.command(scope.environmentId, result.id);
+          delay = Math.min(Math.round(delay * 1.5), 2000);
+        }
+        const stdout = clipOutput(result.stdout);
+        const stderr = clipOutput(result.stderr);
+        return normalizeSandboxExecutionResult(
+          {
+            ...result,
+            stdout: stdout.text,
+            stderr: stderr.text,
+            truncated: stdout.truncated || stderr.truncated,
+          },
+          {
+            executorId: 'project-sandbox',
+            networkPolicy: 'disabled',
+            limits: { outputBytes: 262_144, processTree: 'isolated' },
+          },
+        );
+      },
+    } satisfies Executor,
+  ]);
+
   function tool<T extends TSchema>(
     name: string,
     description: string,
     parameters: T,
-    execute: (service: SandboxService, params: Static<T>, callId: string) => Promise<unknown>,
+    execute: (
+      service: SandboxService,
+      params: Static<T>,
+      callId: string,
+      signal?: AbortSignal,
+    ) => Promise<unknown>,
   ): AgentTool<T, unknown> {
     return {
       name,
       label: name,
       description,
       parameters,
+      ...(name === 'sandbox_run'
+        ? { recoveryCommandId: (callId: string) => operationId(scope, callId) }
+        : {}),
       async execute(callId, params, signal) {
         if (signal?.aborted) throw new Error('aborted');
         try {
@@ -80,7 +194,7 @@ export function buildSandboxTools(scope: SandboxToolScope): AgentTool<never, nev
           await service.get(scope.environmentId);
           if (signal?.aborted) throw new Error('aborted');
           // pi and the host currently resolve different TypeBox minor versions.
-          const value = await execute(service, params as unknown as Static<T>, callId);
+          const value = await execute(service, params as unknown as Static<T>, callId, signal);
           const json = JSON.stringify(value);
           let tag: string;
           do {
@@ -191,25 +305,67 @@ export function buildSandboxTools(scope: SandboxToolScope): AgentTool<never, nev
     );
   }
   if (scope.allowCommands) {
-    const project = (result: Awaited<ReturnType<SandboxService['command']>>) => ({
-      ...result,
-      stdout: result.stdout.slice(0, WINDOW),
-      stderr: result.stderr.slice(0, WINDOW),
-      toolOutputTruncated: result.stdout.length > WINDOW || result.stderr.length > WINDOW,
+    const project = (result: Awaited<ReturnType<SandboxService['command']>>) => {
+      const stdout = clipOutput(result.stdout);
+      const stderr = clipOutput(result.stderr);
+      return projectExecution(
+        normalizeSandboxExecutionResult(
+          {
+            ...result,
+            stdout: stdout.text,
+            stderr: stderr.text,
+            truncated: stdout.truncated || stderr.truncated,
+          },
+          {
+            executorId: 'project-sandbox',
+            networkPolicy: 'disabled',
+            limits: { outputBytes: 262_144, processTree: 'isolated' },
+          },
+        ),
+      );
+    };
+    const projectExecution = (execution: ExecutionResult) => ({
+      id: execution.operationId,
+      state:
+        execution.status === 'queued'
+          ? 'starting'
+          : execution.status,
+      stdout: execution.stdout,
+      stderr: execution.stderr,
+      exitCode: execution.exitCode,
+      truncated: execution.truncated ?? false,
+      toolOutputTruncated: execution.truncated ?? false,
+      execution,
     });
     tools.push(
       tool(
         'sandbox_run',
-        'Start a bounded background shell command in the assigned sandbox. Poll sandbox_command_status for completion. Agent/HTTP disconnection does not cancel it. Never rerun an unknown operation as a new call.',
+        'Start a bounded background shell command in the assigned sandbox. Set waitMs (0-30000) to wait for completion before returning; otherwise poll sandbox_command_status. Long output keeps its beginning and end. Agent/HTTP disconnection does not cancel it. Never rerun an unknown operation as a new call.',
         RUN,
-        async (service, params, callId) =>
-          project(
-            await service.startCommand(scope.environmentId, {
-              ...params,
-              ...(params.cwd ? { cwd: `${WORKSPACE_ROOT}/${workspacePath(params.cwd)}` } : {}),
-              requestId: operationId(scope, callId),
+        async (service, params, callId, signal) => {
+          const { waitMs, ...commandParams } = params;
+          if (
+            waitMs !== undefined &&
+            (!Number.isInteger(waitMs) || waitMs < 0 || waitMs > COMMAND_WAIT_LIMIT_MS)
+          ) {
+            throw sandboxInvalid('waitMs must be an integer between 0 and 30000.');
+          }
+          const executor = executorRegistry.select({ route: 'sandbox' });
+          return projectExecution(
+            await executor.run({
+              command: commandParams.command,
+              ...(commandParams.cwd
+                ? { cwd: `${WORKSPACE_ROOT}/${workspacePath(commandParams.cwd)}` }
+                : {}),
+              ...(commandParams.timeoutMs !== undefined
+                ? { timeoutMs: commandParams.timeoutMs }
+                : {}),
+              operationId: operationId(scope, callId),
+              signal,
+              metadata: { waitMs: waitMs ?? 0 },
             }),
-          ),
+          );
+        },
       ) as unknown as AgentTool<never, never>,
       tool(
         'sandbox_command_status',
@@ -243,4 +399,68 @@ export async function sessionSandboxTools(sessionId: string, ownerId: string) {
     allowCommands: grant.allow_commands,
     resolveService: () => SandboxService.forAgentSession(sessionId, ownerId, grant.grant_id),
   });
+}
+
+/** Command tools kept in the unified coding toolset; file tools come from fs_*. */
+const SANDBOX_COMMAND_TOOL_NAMES = new Set([
+  'sandbox_run',
+  'sandbox_command_status',
+  'sandbox_cancel_command',
+]);
+
+export interface SandboxSessionWorkspace {
+  /** Unified session toolset: fs_* file tools plus granted command tools. */
+  tools: AgentTool[];
+  /** Fresh file tools (own read ledger) for a child agent of the same session. */
+  createFsTools: () => AgentTool[];
+  /** Issue a short-lived, owner-scoped preview URL for browser verification. */
+  previewUrl: (port: number) => Promise<string>;
+  allowWrites: boolean;
+  allowCommands: boolean;
+}
+
+/**
+ * Runner-facing sandbox workspace. Uses the same fs_* tools as the local
+ * desktop workspace over the attached project sandbox, so a granted session
+ * gets file reading, search and hash-checked edits without a Windows host.
+ * Every tool call still rechecks the durable session grant.
+ */
+export async function sessionSandboxWorkspace(
+  sessionId: string,
+  ownerId: string,
+): Promise<SandboxSessionWorkspace | undefined> {
+  if (!process.env.DATABASE_URL) return undefined;
+  const { SandboxStore } = await import('./store');
+  const grant = await SandboxStore.findSessionGrant(sessionId, ownerId);
+  if (!grant) return undefined;
+  await SandboxStore.open();
+  const scope: SandboxToolScope = {
+    sessionId,
+    environmentId: grant.environment_id,
+    allowWrites: grant.allow_writes,
+    allowCommands: grant.allow_commands,
+    resolveService: () => SandboxService.forAgentSession(sessionId, ownerId, grant.grant_id),
+  };
+  const createFsTools = () => buildSandboxFsTools(scope, { allowWrites: grant.allow_writes });
+  const commandTools = buildSandboxTools(scope).filter((candidate) =>
+    SANDBOX_COMMAND_TOOL_NAMES.has(candidate.name),
+  ) as unknown as AgentTool[];
+  const previewUrl = async (port: number) => {
+    const service = scope.resolveService
+      ? await scope.resolveService()
+      : scope.resolvePrincipal
+        ? await SandboxService.forOwner(await scope.resolvePrincipal())
+        : (() => {
+            throw sandboxInvalid('Sandbox authorization resolver is required.');
+          })();
+    const grant = await service.preview(scope.environmentId, port);
+    return grant.url;
+  };
+  return {
+    tools: [...createFsTools(), ...commandTools],
+    createFsTools,
+    previewUrl,
+    allowWrites: grant.allow_writes,
+    allowCommands: grant.allow_commands,
+  };
 }

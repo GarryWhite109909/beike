@@ -438,6 +438,13 @@ const SHIPPED: readonly (readonly [
     true,
     'd47e3610f9b09b887fbf0d11ed6cb39f9254df599fb8a51d9a1ec5cd4d90988e',
   ],
+  [
+    'market-installation',
+    1,
+    'baseline',
+    true,
+    'bd9d45dc82d2f1348129bf0ae444170aea72fb9428409e535b0e0b0ee6e12661',
+  ],
 ];
 
 /**

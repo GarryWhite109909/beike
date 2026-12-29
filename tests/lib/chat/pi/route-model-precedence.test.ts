@@ -127,7 +127,9 @@ describe('POST /api/chat/pi — classroom model precedence', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
       errorCode: 'INVALID_REQUEST',
-      error: expect.stringContaining('#migrating-from-the-legacy-configuration'),
+      error: expect.stringContaining(
+        'Configure providers and slots in the deployment configuration instead.',
+      ),
     });
     expect(mocks.getModelCalls).toHaveLength(0);
   });

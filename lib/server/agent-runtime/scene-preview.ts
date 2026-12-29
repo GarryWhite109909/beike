@@ -86,7 +86,7 @@ const MAX_REFUSAL_CHARS = 500;
  * The reason a refusing render service gives: its JSON `error` (with `reason`,
  * the machine code admission refusals carry), else the body text.
  */
-async function refusalReason(response: Response): Promise<string | undefined> {
+export async function refusalReason(response: Response): Promise<string | undefined> {
   let text: string;
   try {
     text = (await response.text()).trim();
@@ -146,7 +146,7 @@ function pageList(scenes: readonly Scene[]): string {
 }
 
 export function renderScenePreviewPromptBlock(): string {
-  return 'Use render_scene_preview selectively to inspect a persisted page.';
+  return 'Use render_scene_preview to inspect a persisted page as the app actually renders it. For a new or redesigned slide, inspect its rendered page before calling it done: check projection-size legibility, hierarchy, alignment, crowding, overflow, overlap, image fit, clipping and whether the required content is visible. Use audit_slide_layout as a cheap preflight first; the render is the visual authority. Fix confirmed issues with patch_stage, then re-render once. Spend at most two preview-and-repair rounds on one page, then record what remains instead of looping. Preview is the app renderer, not proof of exported-PPTX fidelity; claim only the checks you actually performed.';
 }
 
 export function buildScenePreviewTools(deps: ScenePreviewDeps): AgentTool<never, never>[] {
@@ -245,9 +245,19 @@ export function buildScenePreviewTools(deps: ScenePreviewDeps): AgentTool<never,
           }
           const bytes = Buffer.from(await response.arrayBuffer());
           if (!bytes.length) return failure(scene.id, 'render service returned an empty image');
+          const reviewGuidance =
+            scene.type === 'slide'
+              ? [
+                  {
+                    type: 'text' as const,
+                    text: `Rendered page ${scene.order} "${scene.title}". Inspect this image before calling the page done: check projection-size legibility, hierarchy, alignment, crowding, overflow, overlap, clipping, image fit and whether the required content is visible. If you fix something, preview the page again. Apply the same visual review standard to every new or redesigned slide.`,
+                  },
+                ]
+              : [];
           return {
             content: [
               { type: 'image' as const, data: bytes.toString('base64'), mimeType: 'image/png' },
+              ...reviewGuidance,
               ...(prepared.notes.length
                 ? [{ type: 'text' as const, text: `Preview notes: ${prepared.notes.join(' ')}` }]
                 : []),

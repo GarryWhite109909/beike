@@ -203,6 +203,17 @@ export interface CreateCompactionRuntimeOptions {
  */
 const MAX_RESERVE_FRACTION = 0.25; // reserve ≤ window / 4
 const MAX_KEEP_FRACTION = 0.5; // keep ≤ window / 2
+/**
+ * Large-context defaults: a 1M-token model should not compact at 98% and then
+ * drop back to a 20k-token tail. Above 512k we reserve 8% of the window for
+ * output/tokenizer safety and keep 12.5% (up to 250k) of recent context across
+ * a compaction, so long coding sessions keep their working set. Smaller
+ * windows keep the pi-compatible defaults unchanged.
+ */
+const LARGE_WINDOW_THRESHOLD = 512_000;
+const LARGE_WINDOW_RESERVE_FRACTION = 0.08;
+const LARGE_WINDOW_KEEP_FRACTION = 0.125;
+const LARGE_WINDOW_KEEP_CEILING = 250_000;
 export const MIN_COMPACTION_TARGET_TOKENS = 4_096;
 
 export function resolveCompactionTargetTokens(
@@ -269,18 +280,35 @@ function clampToWindowFraction(name: string, value: number, cap: number): number
   return value;
 }
 
-function resolveSettings(
+export function resolveCompactionSettings(
   contextWindow: number,
   overrides?: Partial<CompactionSettings>,
 ): CompactionSettings {
-  const reserveTokens = Math.min(
+  const smallReserve = Math.min(
     DEFAULT_COMPACTION_SETTINGS.reserveTokens,
     Math.max(2_048, Math.floor(contextWindow * 0.2)),
   );
-  const keepRecentTokens = Math.min(
-    DEFAULT_COMPACTION_SETTINGS.keepRecentTokens,
-    Math.max(2_048, Math.floor(contextWindow * 0.25)),
+  const largeReserve =
+    contextWindow >= LARGE_WINDOW_THRESHOLD
+      ? Math.floor(contextWindow * LARGE_WINDOW_RESERVE_FRACTION)
+      : 0;
+  const reserveTokens = Math.min(
+    Math.max(smallReserve, largeReserve),
+    Math.max(2_048, Math.floor(contextWindow * MAX_RESERVE_FRACTION)),
   );
+  const keepRecentTokens =
+    contextWindow >= LARGE_WINDOW_THRESHOLD
+      ? Math.min(
+          LARGE_WINDOW_KEEP_CEILING,
+          Math.max(
+            DEFAULT_COMPACTION_SETTINGS.keepRecentTokens,
+            Math.floor(contextWindow * LARGE_WINDOW_KEEP_FRACTION),
+          ),
+        )
+      : Math.min(
+          DEFAULT_COMPACTION_SETTINGS.keepRecentTokens,
+          Math.max(2_048, Math.floor(contextWindow * 0.25)),
+        );
   return {
     enabled: overrides?.enabled ?? DEFAULT_COMPACTION_SETTINGS.enabled,
     reserveTokens:
@@ -508,7 +536,7 @@ export function createCompactionRuntime(opts: CreateCompactionRuntimeOptions): C
     opts.contextWindow != null && Number.isFinite(opts.contextWindow) && opts.contextWindow > 0
       ? Math.floor(opts.contextWindow)
       : 128_000;
-  const windowSettings = resolveSettings(contextWindow, opts.settings);
+  const windowSettings = resolveCompactionSettings(contextWindow, opts.settings);
   const sourceId = `maic-${opts.label}-compaction:${nanoid()}`;
   const api = sourceId as Api;
   const requestedOutputTokens =

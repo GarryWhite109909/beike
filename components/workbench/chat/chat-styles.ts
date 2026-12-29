@@ -191,6 +191,9 @@ export const wbStyles = {
       'm-0 overflow-x-auto whitespace-pre-wrap break-words rounded-[var(--wb-radius-md)] border border-[var(--wb-line)] bg-[var(--wb-surface-raised)] p-2.5 font-[family-name:var(--wb-font-mono)] text-[length:var(--wb-text-xs)] text-[var(--wb-text)]',
     output:
       'max-h-[420px] overflow-y-auto whitespace-pre-wrap break-words rounded-[var(--wb-radius-md)] border border-[var(--wb-line)] bg-[var(--wb-surface-raised)] p-2.5 font-[family-name:var(--wb-font-mono)] text-[length:var(--wb-text-xs)] text-[var(--wb-text)] data-[error=true]:text-[var(--wb-danger)]',
+    images: 'grid grid-cols-2 gap-1.5 sm:grid-cols-3',
+    image:
+      'h-28 w-full rounded-[var(--wb-radius-md)] border border-[var(--wb-line)] bg-[var(--wb-surface-raised)] object-contain',
   },
   /**
    * The question card (`ask_user`) — the one row on the timeline that is

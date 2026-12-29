@@ -18,10 +18,11 @@
  *    `errorLine`, which clips at a word boundary).
  */
 import { useState } from 'react';
-import { Check, ChevronDown, ChevronRight, Loader2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, ExternalLink, Loader2, X } from 'lucide-react';
 import type { ChatNode, PlannedPage } from '@/lib/workbench/session-store';
 import { defaultWorkbenchTranslator, type WorkbenchTranslator } from '@/lib/i18n/workbench';
 import { skillLabelForId, useAgentSkills } from '@/lib/workbench/agent-skills';
+import { openDeliverablePreview } from '@/lib/workbench/deliverable-preview';
 import { wbStyles as styles } from './chat-styles';
 import { formatDurationBetween } from './format';
 import { formatToolPayload, isSkillLoadTool, presentTool } from './tool-presentation';
@@ -32,15 +33,282 @@ export type ToolStackPosition = 'single' | 'first' | 'middle' | 'last';
 /** Chips the collapsed row shows before "+N"; the rest wait for the disclosure. */
 const INLINE_CHIPS_MAX = 2;
 
+type ImageSearchCandidate = {
+  title?: string;
+  thumbnailUrl?: string;
+  imageUrl?: string;
+  pageUrl?: string;
+  sourceHost?: string;
+  width?: number;
+  height?: number;
+};
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function candidateList(value: unknown): ImageSearchCandidate[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const entry = record(item);
+    return typeof entry.title === 'string' || typeof entry.thumbnailUrl === 'string'
+      ? [
+          {
+            title: typeof entry.title === 'string' ? entry.title : undefined,
+            thumbnailUrl: typeof entry.thumbnailUrl === 'string' ? entry.thumbnailUrl : undefined,
+            imageUrl: typeof entry.imageUrl === 'string' ? entry.imageUrl : undefined,
+            pageUrl: typeof entry.pageUrl === 'string' ? entry.pageUrl : undefined,
+            sourceHost: typeof entry.sourceHost === 'string' ? entry.sourceHost : undefined,
+            width: typeof entry.width === 'number' ? entry.width : undefined,
+            height: typeof entry.height === 'number' ? entry.height : undefined,
+          },
+        ]
+      : [];
+  });
+}
+
+function safeExternalUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function attachedCandidateMap(
+  trusted: Record<string, unknown>,
+  untrusted: Record<string, unknown>,
+  candidates: ImageSearchCandidate[],
+): { byAttachment: Map<number, ImageSearchCandidate>; flatIndexes: Set<number> } {
+  const attached = Array.isArray(trusted.attached) ? trusted.attached : [];
+  const groups = Array.isArray(untrusted.groups) ? untrusted.groups : [];
+  const offsets = new Map<string, number>();
+  let offset = 0;
+  for (const group of groups) {
+    const entry = record(group);
+    const query = typeof entry.query === 'string' ? entry.query : undefined;
+    const images = candidateList(entry.images);
+    if (query) offsets.set(query, offset);
+    offset += images.length;
+  }
+  const mapped = new Map<number, ImageSearchCandidate>();
+  const flatIndexes = new Set<number>();
+  for (const item of attached) {
+    const entry = record(item);
+    const query = typeof entry.query === 'string' ? entry.query : undefined;
+    const imageIndex = typeof entry.imageIndex === 'number' ? entry.imageIndex : undefined;
+    if (imageIndex === undefined) continue;
+    const flatIndex = (query ? offsets.get(query) : undefined) ?? imageIndex;
+    const candidate = candidates[flatIndex];
+    if (candidate) {
+      mapped.set(mapped.size, candidate);
+      flatIndexes.add(flatIndex);
+    }
+  }
+  return { byAttachment: mapped, flatIndexes };
+}
+
+function openImageSearchPreview(
+  sessionId: string | null | undefined,
+  toolCallId: string | undefined,
+  image: { mimeType: string; data: string },
+  index: number,
+) {
+  if (!sessionId) return;
+  try {
+    const bytes = Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0));
+    const extension = image.mimeType.split('/')[1]?.replace('jpeg', 'jpg') || 'bin';
+    const filename = `image-search-ref-${index + 1}.${extension}`;
+    openDeliverablePreview({
+      sessionId,
+      key: `image-search-${toolCallId ?? 'call'}-${index}`,
+      file: new File([bytes], filename, { type: image.mimeType }),
+      filename,
+    });
+  } catch {
+    // A malformed image should not break the transcript. The inline thumbnail
+    // remains visible and the source link is still available below it.
+  }
+}
+
+function ImageSearchEvidence({
+  node,
+  sessionId,
+  resultImages,
+  t,
+}: {
+  node: ChatNode;
+  sessionId?: string | null;
+  resultImages: Array<{ mimeType: string; data: string }>;
+  t: WorkbenchTranslator;
+}) {
+  const details = record(node.toolDetails);
+  const trusted = record(details.trusted);
+  const untrusted = record(details.untrusted);
+  const candidates = candidateList(untrusted.images);
+  const { byAttachment: attachedCandidates, flatIndexes: attachedIndexes } = attachedCandidateMap(
+    trusted,
+    untrusted,
+    candidates,
+  );
+  const query =
+    (typeof trusted.query === 'string' && trusted.query) ||
+    (typeof node.toolArgs?.query === 'string' && node.toolArgs.query) ||
+    '';
+  const resultCount =
+    typeof trusted.resultCount === 'number' ? trusted.resultCount : candidates.length;
+  const attachedCount =
+    typeof trusted.attachedImages === 'number' ? trusted.attachedImages : resultImages.length;
+  const note = typeof trusted.note === 'string' ? trusted.note : '';
+  const singleQuery = /single query|单个查询/iu.test(note);
+  if (!query && candidates.length === 0 && resultImages.length === 0) return null;
+
+  return (
+    <div className="space-y-3" data-testid="workbench-image-search-evidence">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {query ? (
+          <span className="rounded-md bg-muted/60 px-2 py-1" title={query}>
+            {query}
+          </span>
+        ) : null}
+        <span className="rounded-md border border-border/60 px-2 py-1">
+          {resultCount} {t('workbench.tool.imageSearch.candidates')}
+        </span>
+        <span className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-2 py-1 text-emerald-700 dark:text-emerald-300">
+          {attachedCount} {t('workbench.tool.imageSearch.attached')}
+        </span>
+      </div>
+      {singleQuery ? (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+          {t('workbench.tool.imageSearch.singleQueryHint')}
+        </div>
+      ) : null}
+
+      {resultImages.length > 0 ? (
+        <div>
+          <div className="mb-2 text-[11px] font-medium text-muted-foreground">
+            {t('workbench.tool.imageSearch.evidenceTitle')}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {resultImages.map((image, index) => {
+              const candidate = attachedCandidates.get(index) ?? candidates[index];
+              const sourceUrl = safeExternalUrl(candidate?.pageUrl);
+              const filename = `image-search-ref-${index + 1}.${image.mimeType.split('/')[1]?.replace('jpeg', 'jpg') || 'bin'}`;
+              return (
+                <div
+                  key={`${image.mimeType}-${index}`}
+                  className="overflow-hidden rounded-lg border border-border/60 bg-muted/20"
+                >
+                  <button
+                    type="button"
+                    className="group block w-full text-left"
+                    onClick={() => openImageSearchPreview(sessionId, node.toolCallId, image, index)}
+                    disabled={!sessionId}
+                    title={sessionId ? t('workbench.tool.imageSearch.openPreview') : filename}
+                  >
+                    <img
+                      className="h-24 w-full object-cover transition group-hover:brightness-90"
+                      src={`data:${image.mimeType};base64,${image.data}`}
+                      alt={candidate?.title || filename}
+                      loading="lazy"
+                    />
+                  </button>
+                  <div className="flex items-center gap-1 px-2 py-1.5 text-[10px] text-muted-foreground">
+                    <span className="min-w-0 flex-1 truncate" title={filename}>
+                      {filename}
+                    </span>
+                    {sourceUrl ? (
+                      <a
+                        href={sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="shrink-0 text-muted-foreground hover:text-foreground"
+                        aria-label={t('workbench.tool.imageSearch.openSource')}
+                        title={t('workbench.tool.imageSearch.openSource')}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <ExternalLink size={12} />
+                      </a>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-2 text-[11px] text-muted-foreground">
+            {t('workbench.tool.imageSearch.attachedHint')}
+          </div>
+        </div>
+      ) : null}
+
+      {candidates.length > 0 ? (
+        <div>
+          <div className="mb-2 text-[11px] font-medium text-muted-foreground">
+            {t('workbench.tool.imageSearch.resultsTitle')}
+          </div>
+          <div className="space-y-1.5">
+            {candidates.map((candidate, index) => {
+              const attached = attachedIndexes.has(index);
+              const sourceUrl = safeExternalUrl(candidate.pageUrl);
+              return (
+                <div
+                  key={`${candidate.title ?? 'result'}-${index}`}
+                  className="flex min-w-0 items-center gap-2 rounded-md border border-border/50 px-2 py-1.5 text-xs"
+                >
+                  <span
+                    className={`size-1.5 shrink-0 rounded-full ${attached ? 'bg-emerald-500' : 'bg-muted-foreground/40'}`}
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 truncate" title={candidate.title}>
+                    {candidate.title || t('workbench.tool.imageSearch.untitled')}
+                  </span>
+                  {candidate.sourceHost ? (
+                    <span className="max-w-28 shrink-0 truncate text-[10px] text-muted-foreground">
+                      {candidate.sourceHost}
+                    </span>
+                  ) : null}
+                  {candidate.width && candidate.height ? (
+                    <span className="shrink-0 text-[10px] text-muted-foreground">
+                      {candidate.width}×{candidate.height}
+                    </span>
+                  ) : null}
+                  {sourceUrl ? (
+                    <a
+                      href={sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 text-muted-foreground hover:text-foreground"
+                      aria-label={t('workbench.tool.imageSearch.openSource')}
+                      title={t('workbench.tool.imageSearch.openSource')}
+                    >
+                      <ExternalLink size={12} />
+                    </a>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ToolCard({
   node,
   plan = [],
   stackPosition = 'single',
+  sessionId,
   t = defaultWorkbenchTranslator,
 }: {
   node: ChatNode;
   plan?: PlannedPage[];
   stackPosition?: ToolStackPosition;
+  sessionId?: string | null;
   t?: WorkbenchTranslator;
 }) {
   const presentation = presentTool(node, plan, t);
@@ -57,6 +325,13 @@ export function ToolCard({
     node.toolDetails && typeof node.toolDetails === 'object' && !Array.isArray(node.toolDetails)
       ? (node.toolDetails as Record<string, unknown>)
       : {};
+  const browserUrl =
+    node.toolName === 'browser' &&
+    details.trusted &&
+    typeof details.trusted === 'object' &&
+    typeof (details.trusted as Record<string, unknown>).url === 'string'
+      ? (details.trusted as Record<string, string>).url
+      : null;
   const createdSkillId =
     node.toolName === 'create_skill' && typeof details.skillId === 'string'
       ? details.skillId
@@ -89,6 +364,12 @@ export function ToolCard({
   const resultText = node.toolResultTruncated
     ? `${rawResultText}\n… (${t('workbench.tool.section.truncated')})`
     : rawResultText;
+  const resultImages =
+    node.toolName === 'image_search'
+      ? (node.toolResultImages ?? [])
+      : presentation.hidePayload
+        ? []
+        : (node.toolResultImages ?? []);
   const traces = presentation.hidePayload ? [] : (node.toolTraces ?? []);
   const failed = Boolean(presentation.errorText);
   const running = node.toolState === 'running';
@@ -104,6 +385,8 @@ export function ToolCard({
   const hasBody = Boolean(
     argsText ||
     resultText ||
+    resultImages.length > 0 ||
+    node.toolName === 'image_search' ||
     presentation.pages ||
     (!running && traces.length > 0) ||
     (createdSkillId && !failed),
@@ -227,6 +510,16 @@ export function ToolCard({
 
       {open ? (
         <div className={styles.toolCard.body}>
+          {node.toolName === 'image_search' ? (
+            <div className={styles.toolCard.section}>
+              <ImageSearchEvidence
+                node={node}
+                sessionId={sessionId}
+                resultImages={resultImages}
+                t={t}
+              />
+            </div>
+          ) : null}
           {argsText ? (
             <div className={styles.toolCard.section}>
               <span className={styles.toolCard.sectionLabel}>
@@ -242,6 +535,65 @@ export function ToolCard({
               </span>
               <div className={styles.toolCard.output} data-error={failed || undefined}>
                 {resultText}
+              </div>
+            </div>
+          ) : null}
+          {browserUrl && sessionId ? (
+            <button
+              type="button"
+              className="mb-2 text-xs text-primary underline"
+              onClick={() =>
+                openDeliverablePreview({
+                  sessionId,
+                  key: `browser-url-${node.toolCallId ?? Date.now()}`,
+                  filename: '浏览器页面',
+                  url: browserUrl,
+                })
+              }
+            >
+              {t('workbench.tool.imageSearch.openPreview')}
+            </button>
+          ) : null}
+          {resultImages.length > 0 ? (
+            <div className={styles.toolCard.section} data-testid="workbench-tool-images">
+              <span className={styles.toolCard.sectionLabel}>
+                {t('workbench.tool.section.images')}
+              </span>
+              <div className={styles.toolCard.images}>
+                {resultImages.map((image, index) => {
+                  const src = `data:${image.mimeType};base64,${image.data}`;
+                  return (
+                    <div key={`${image.mimeType}-${index}`} className="space-y-1">
+                      <img
+                        className={styles.toolCard.image}
+                        src={src}
+                        alt={`${t('workbench.tool.section.images')} ${index + 1}`}
+                        loading="lazy"
+                      />
+                      {node.toolName === 'browser' && sessionId ? (
+                        <button
+                          type="button"
+                          className="text-xs text-primary underline"
+                          onClick={() => {
+                            const bytes = Uint8Array.from(atob(image.data), (char) =>
+                              char.charCodeAt(0),
+                            );
+                            openDeliverablePreview({
+                              sessionId,
+                              key: `browser-${node.toolCallId ?? 'result'}-${index}`,
+                              filename: `browser-check-${index + 1}.jpg`,
+                              file: new File([bytes], `browser-check-${index + 1}.jpg`, {
+                                type: image.mimeType,
+                              }),
+                            });
+                          }}
+                        >
+                          {t('workbench.tool.imageSearch.openPreview')}
+                        </button>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ) : null}

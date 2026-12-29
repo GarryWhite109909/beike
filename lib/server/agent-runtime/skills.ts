@@ -41,6 +41,9 @@ import { Type, type Static } from 'typebox';
 import { createLogger } from '@/lib/logger';
 import { skillHandleName } from '@/lib/workbench/composer-skills';
 import { composerTokens } from '@/lib/workbench/composer-tokens';
+import { MARKET_ITEMS } from '@/lib/market/catalog';
+import { isSkillEnabled } from '@/lib/market/resolve';
+import { readMarketState } from '@/lib/server/market/store';
 import { agentRuntimeConfig } from './config';
 import { listUserSkills } from './user-skills';
 
@@ -78,6 +81,10 @@ export interface LoadedSkill {
    * if one loses it.
    */
   title?: string;
+  /** Built-in supporting skills never own the course structure. */
+  supplemental?: boolean;
+  /** Short page-model instructions, eligible only for explicit per-slide selection. */
+  slideGuidance?: string;
   description: string;
   /** The SKILL.md body, frontmatter stripped — pi did the parsing. */
   content: string;
@@ -251,11 +258,11 @@ async function loadBuiltinSkills(directory: string): Promise<LoadedSkill[]> {
         log.warn(`unparseable ${constraintsPath}: ${String(err)}`);
       }
     }
-    const title = readSkillTitle(skill.filePath);
+    const metadata = readSkillMetadata(skill.filePath);
     return {
       id: skill.name,
       name: skill.name,
-      ...(title ? { title } : {}),
+      ...metadata,
       description: skill.description,
       content: skill.content,
       filePath: skill.filePath,
@@ -280,9 +287,17 @@ export async function listClassroomSkills(): Promise<LoadedSkill[]> {
 export async function listSkills(ownerId?: string): Promise<LoadedSkill[]> {
   const builtins = await listBuiltinSkills();
   if (!ownerId) return builtins;
-  const userSkills = await listUserSkills(ownerId);
+  const [userSkills, marketRows] = await Promise.all([
+    listUserSkills(ownerId),
+    readMarketState(ownerId),
+  ]);
+  // A skill the owner switched off in the market is not discoverable, not
+  // preloadable and not readable, unless an installed plugin still provides it.
+  const availableBuiltins = builtins.filter((skill) =>
+    isSkillEnabled(skill.name, MARKET_ITEMS, marketRows),
+  );
   return [
-    ...builtins,
+    ...availableBuiltins,
     ...userSkills.map((skill) => {
       const content = wrapUserSkillContent(skill.content);
       return {
@@ -313,28 +328,32 @@ export async function listSkills(ownerId?: string): Promise<LoadedSkill[]> {
  * before this is reached. An unreadable or title-less skill keeps working; it
  * just shows its id alone.
  */
-function readSkillTitle(filePath: string): string | undefined {
+function readSkillMetadata(
+  filePath: string,
+): Pick<LoadedSkill, 'title' | 'supplemental' | 'slideGuidance'> {
   try {
-    const text = readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-    if (!text.startsWith('---')) return undefined;
+    const text = readFileSync(filePath, 'utf8').replace(/\r\n?/g, '\n');
     const end = text.indexOf('\n---', 3);
-    if (end === -1) return undefined;
+    if (!text.startsWith('---') || end === -1) return {};
     const frontmatter = loadYaml(text.slice(4, end));
-    if (typeof frontmatter !== 'object' || frontmatter === null) return undefined;
+    if (typeof frontmatter !== 'object' || frontmatter === null) return {};
     const parsed = frontmatter as Record<string, unknown>;
     const metadata =
       parsed.metadata && typeof parsed.metadata === 'object' && !Array.isArray(parsed.metadata)
         ? (parsed.metadata as Record<string, unknown>)
         : {};
-    // Repo-native skills historically use top-level `title`; the skill-creator
-    // validator permits extension fields under `metadata`. Accept both so a
-    // newly scaffolded runtime skill can pass upstream validation without
-    // losing the display name this product requires.
     const title = parsed.title ?? metadata.title;
-    return typeof title === 'string' && title.trim() ? title.trim() : undefined;
+    const guidance = metadata.slideGuidance;
+    return {
+      ...(typeof title === 'string' && title.trim() ? { title: title.trim() } : {}),
+      ...(metadata.role === 'supplemental' ? { supplemental: true } : {}),
+      ...(typeof guidance === 'string' && guidance.trim()
+        ? { slideGuidance: guidance.trim() }
+        : {}),
+    };
   } catch (err) {
-    log.warn(`unreadable frontmatter title in ${filePath}: ${String(err)}`);
-    return undefined;
+    log.warn(`unreadable frontmatter in ${filePath}: ${String(err)}`);
+    return {};
   }
 }
 
@@ -591,7 +610,7 @@ export function readProvesCoverage(record: SkillReadRecord, currentHash: string)
 }
 
 /**
- * Resolve the last successfully-read SKILL.md from pi's durable transcript.
+ * Resolve the last successfully-read non-supplemental SKILL.md from pi's durable transcript.
  * This is the crash/deploy resume seam: activation itself is native transcript
  * state, not a parallel `skill_decided` state machine.
  */
@@ -603,7 +622,10 @@ export function skillReadFromTranscript(
   // conversation being planned under", and opening a skill's file at any offset is
   // evidence of that intent. Whether the whole body arrived is the other question,
   // asked below.
-  return skillReadsInTranscript(messages, skills).at(-1)?.skill ?? null;
+  return (
+    skillReadsInTranscript(messages, skills).findLast(({ skill }) => !skill.supplemental)?.skill ??
+    null
+  );
 }
 
 /**

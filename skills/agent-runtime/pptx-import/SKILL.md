@@ -139,13 +139,18 @@ Then write playback actions with `generate_actions` **page by page, in order**
 synthesizes audio by default — reserve `patch_stage` on `/actions/...` + `generate_tts` for
 line-level fixes afterwards):
 
-- `insert_speech` / `set_speech`: one or a few teacher lines that teach this
-  page. Do not read the slide aloud verbatim. Speaker notes are a draft to
-  rewrite, not a script to keep if they are outline-speak or leftover PPT
-  comments.
-- `set_spotlight`: bind the line to the element it is about (`elementId`
-  from `read_stage detail:"source"`). Skip spotlight when the page is a title-only cover.
-- `delete` imported speech that does not teach.
+- Speech lines: with `patch_stage` `op:"set"`, append one or a few teacher
+  lines that teach this page at `/actions/-` using a
+  `{"type":"speech","text":"..."}` object; edit an existing line with
+  `set` on `/actions/<index>/text`. Do not read the slide aloud verbatim.
+  Speaker notes are a draft to rewrite, not a script to keep if they are
+  outline-speak or leftover PPT comments.
+- Spotlight: append `{"type":"spotlight","elementId":"..."}` right after its
+  speech action at `/actions/-` (or change an existing spotlight's
+  `elementId` with `set`). Take `elementId` from
+  `read_stage detail:"source"`. Skip spotlight when the page is a title-only cover.
+- Drop imported speech that does not teach with `patch_stage` `op:"remove"`
+  on `/actions/<index>`.
 
 Do **not** call `generate_scene` to "generate actions". That regenerates the
 slide.

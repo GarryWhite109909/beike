@@ -176,3 +176,66 @@ describe('web_search URL observation', () => {
     );
   });
 });
+
+describe('web_search parity arguments and guidance', () => {
+  const capability: WebSearchCapability = {
+    providerId: 'searxng',
+    apiKey: '',
+    baseUrl: 'https://search.example',
+  };
+
+  it('forwards count as maxResults and freshness to the provider', async () => {
+    searchWebMock.mockResolvedValue({
+      answer: '',
+      query: 'q',
+      responseTime: 0.1,
+      sources: [{ title: 'A', url: 'https://a.example/', content: 'a', score: 1 }],
+    });
+    const tool = buildWebSearchTool(capability);
+    await tool.execute(
+      'call_1',
+      { query: '  latest price  ', count: 7, freshness: 'week' } as never,
+      undefined,
+    );
+    expect(searchWebMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerId: 'searxng',
+        query: 'latest price',
+        maxResults: 7,
+        freshness: 'week',
+      }),
+    );
+  });
+
+  it('omits optional arguments when not requested', async () => {
+    searchWebMock.mockResolvedValue({ answer: '', query: 'q', responseTime: 0, sources: [] });
+    const tool = buildWebSearchTool(capability);
+    await tool.execute('call_1', { query: 'q' } as never, undefined);
+    const args = searchWebMock.mock.calls[0]![0] as Record<string, unknown>;
+    expect(args).not.toHaveProperty('maxResults');
+    expect(args).not.toHaveProperty('freshness');
+  });
+
+  it('guides the model to search proactively, cross-check, cite, and fetch full pages', () => {
+    const tool = buildWebSearchTool(capability);
+    expect(tool.description).toContain('cross-check');
+    expect(tool.description).toContain('Search misses do not prove non-existence');
+    const block = tool.promptBlock;
+    expect(block).toContain('## Web search');
+    expect(block).toContain('web_search');
+    expect(block).toContain('fetch_url');
+    expect(block).toContain('Never invent a URL');
+    expect(block).toContain('cross-check');
+  });
+
+  it('tells the model not to conclude non-existence from an empty search', async () => {
+    const { formatSearchResultsAsContext } = await import('@/lib/web-search');
+    vi.mocked(formatSearchResultsAsContext).mockReturnValueOnce('');
+    searchWebMock.mockResolvedValue({ answer: '', query: 'q', responseTime: 0, sources: [] });
+    const tool = buildWebSearchTool(capability);
+    const out = await tool.execute('call_1', { query: 'unusual thing' } as never, undefined);
+    const text = (out.content[0] as { text: string }).text;
+    expect(text).toContain('No results for "unusual thing"');
+    expect(text).toContain('Do not conclude the subject does not exist');
+  });
+});

@@ -46,6 +46,9 @@ import { useMobileLayout } from '@/lib/adaptive/adaptive-provider';
 import { installPageScrollBoundary } from '@/lib/adaptive/page-scroll-boundary';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/lib/hooks/use-i18n';
+import { LessonStudio } from '@/components/educator/LessonStudio';
+import { useBrand } from '@/lib/brand/brand-context';
+import type { Lesson } from '@/components/educator/lessons';
 import { useAccessCodeGateOpen } from '@/components/access-code-guard';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { createLogger } from '@/lib/logger';
@@ -150,6 +153,7 @@ const initialFormState: FormState = {
 /** The Classic home rendered at `/` when the workbench entry is off. */
 export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number }) {
   const { t, locale } = useI18n();
+  const brand = useBrand();
   const { theme, setTheme } = useTheme();
   const router = useRouter();
   const mobile = useMobileLayout();
@@ -199,6 +203,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
   const heroEnter = (classes: string) =>
     `animate-in fill-mode-both ease-out motion-reduce:animate-none ${classes}`;
   const showVocationalTestUi = shouldShowVocationalTestUi();
+  const [referenceLesson, setReferenceLesson] = useState<Lesson>();
   const [form, setForm] = useState<FormState>(initialFormState);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<
@@ -624,6 +629,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
       }
       const run = await startClassicRun({
         requirement: form.requirement,
+        ...(locale === 'zh-CN' && referenceLesson ? { lessonReference: referenceLesson.id } : {}),
         materialIds,
         interactive: form.vocationalTestMode ? true : form.interactiveMode,
         taskEngine: form.vocationalTestMode,
@@ -865,8 +871,8 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
         {/* ── Logo ── */}
         <div className="home-brand relative">
           <img
-            src="/logo-horizontal.png"
-            alt="OpenMAIC"
+            src={brand.logoSrc}
+            alt={brand.productName}
             className={cn(
               'h-12 md:h-16 mb-2 -ml-2 md:-ml-3',
               heroEnter('fade-in zoom-in-90 duration-500 delay-100'),
@@ -916,6 +922,18 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
               rows={mobile ? 2 : 4}
             />
 
+            {locale === 'zh-CN' && referenceLesson && (
+              <button
+                type="button"
+                className="launch-chip mx-3 mb-2"
+                disabled={preparingGenerate}
+                aria-label="移除参考课例"
+                onClick={() => setReferenceLesson(undefined)}
+              >
+                课例 · {referenceLesson.title}
+                <X size={14} />
+              </button>
+            )}
             {/* Toolbar row */}
             <div className="home-composer-controls px-3 pb-3 flex items-end gap-2">
               <div className="home-desktop-generation flex-1 min-w-0">
@@ -1058,6 +1076,15 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
           </motion.div>
         )}
 
+        {locale === 'zh-CN' && (
+          <LessonStudio
+            disabled={preparingGenerate}
+            onAdapt={(lesson) => {
+              setReferenceLesson(lesson);
+              requestAnimationFrame(() => textareaRef.current?.focus());
+            }}
+          />
+        )}
         {/* ── Error ── */}
         <AnimatePresence>
           {error && (
@@ -1592,6 +1619,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
                           type="button"
                           className="rounded-full border border-border px-3 py-2 text-sm"
                           onClick={() => {
+                            setReferenceLesson(undefined);
                             updateForm('requirement', t(key));
                             setMobileOptionsOpen(false);
                             requestAnimationFrame(() => textareaRef.current?.focus());
@@ -1618,7 +1646,7 @@ export function ClassicHomePage({ maxDocumentBytes }: { maxDocumentBytes: number
 
       {/* Footer — flows with content, at the very end */}
       <div className="home-footer mt-auto pt-12 pb-4 text-center text-xs text-muted-foreground/40">
-        OpenMAIC Open Source Project
+        {brand.productName}
       </div>
     </div>
   );

@@ -75,6 +75,9 @@ const nextConfig: NextConfig = {
     ].filter(Boolean),
   ],
   experimental: {
+    // The packaged desktop starts a private server for each window session.
+    // Loading every route up front delays the first workspace request.
+    ...(process.env.BEIKE_DESKTOP_BUILD === '1' ? { preloadEntriesOnStart: false } : {}),
     proxyClientMaxBodySize: '200mb',
   },
   async headers() {

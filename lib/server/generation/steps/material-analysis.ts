@@ -381,7 +381,7 @@ export async function analyzeMaterial(
       'service-required',
       `${requestedTypeLabel(mimeType)} extraction needs a document service, and ${
         services.document ? 'the configured one cannot read this type' : 'none is configured'
-      }. Assign one to the document slot in the model settings or openmaic.yml.`,
+      }. Assign one to the document slot in the model settings or the deployment configuration.`,
     );
   }
 

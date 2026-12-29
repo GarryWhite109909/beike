@@ -1,10 +1,12 @@
 ---
 name: fact-check
 title: "事实核查"
-description: "Improve factual reliability while creating or reviewing a course or supplied content. Use when the user asks to fact-check, verify accuracy, reduce hallucinations, make a reliable course, or mentions 事实性错误、知识性错误、专业知识准确性、可靠性. During creation, checks the completed pages before delivery; on existing content, returns a short evidence-backed report and lets the user choose what to fix. Not for grammar, style, or layout. Combine with deep-research when current evidence is the course's main subject."
+description: 核实独立陈述、文章、数据或课程中的事实性错误，逐项给出证据和修正建议。Check claims while creating or reviewing content. Combine with deep-research for cross-source verification. 单纯润色、排版或查找资料时无需启用。
 ---
 
 # Fact check
+
+For a standalone statement, article, message or data claim, identify the exact proposition, date and scope. Compare it with primary evidence, distinguish a contradiction from insufficient evidence, and link each finding to the relevant passage. Provide a corrected version if requested. Stop there. The course-specific sections below apply only to a requested course or review of an existing course.
 
 Keep serious factual mistakes and AI hallucinations out of the course without
 turning course-making into an exhaustive audit. Focus on the few claims that
@@ -13,7 +15,7 @@ materially affect trust.
 Choose the mode from the request and current course state; do not ask the user
 to choose a mode:
 
-- **Creating:** when there is no course yet or the user asks to build/rebuild
+- **Creating:** when the user asks to build/rebuild
   one, load `stage-design` and run the check only after all pages exist.
 - **Reviewing:** when content already exists and the user asks to inspect it,
   report findings first. Do not edit unless fixes were already requested or the
@@ -67,7 +69,7 @@ knowledge, or permission to continue. Use the tools and materials that are
 available. If web search is unavailable, continue with stable knowledge, make
 fewer factual commitments, and mark genuinely uncertain claims. Never guess a
 URL for `fetch_url`; fetch only a user-provided URL or one returned by
-`web_search`.
+`web_search` or `image_search`.
 
 For a compound statement, isolate the questionable part and verify that exact
 part. Prefer primary or official sources. One authoritative source is enough

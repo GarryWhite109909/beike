@@ -163,6 +163,7 @@ When generating an interactive scene, you MUST select the appropriate widget typ
 | Programming concepts, algorithms | `code` | `language` |
 | Practice activities, gamified assessment | `game` | `gameType`, `challenge` |
 | Biological/geometric structures, 3D models | `visualization3d` | `visualizationType`, `objects` |
+| A real apparatus, instrument or set of parts the learner takes apart, operates or inspects (实验装置 / 仪器 / 器材 / 零件拆解), including any request for a 3D model | `visualization3d` | `visualizationType: "apparatus"`, `parts`, `demo`, `controls` |
 
 **widgetOutline Format by Type:**
 
@@ -193,6 +194,14 @@ When generating an interactive scene, you MUST select the appropriate widget typ
 "widgetOutline": {
   "visualizationType": "solar",
   "objects": ["sun", "earth", "mars"]
+}
+
+// visualization3d - a real device: list its parts, what the demo does, and the knobs
+"widgetOutline": {
+  "visualizationType": "apparatus",
+  "parts": [{ "id": "coil", "name": "线圈", "role": "通电后产生磁场" }],
+  "demo": "通电后衔铁上下振动，敲击铃碗发声",
+  "controls": [{ "name": "voltage", "range": [0, 12], "unit": "V" }]
 }
 ```
 

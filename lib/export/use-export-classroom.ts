@@ -32,9 +32,11 @@ import { buildStageAssetManifest } from '@/lib/media/asset-manifest';
 import {
   inlineExportHtmlAssets,
   createAssetFetcher,
+  isMediaSource,
   type InlineOptions,
   type InlineReport,
 } from './inline-assets';
+import { analyzeHtmlAssetInventory } from './html-asset-inventory';
 import { createProxiedFetch } from './proxied-fetch';
 import { useExporterSdk } from './exporter-sdk-provider';
 import type { SceneContent, Scene, Stage } from '@/lib/types/stage';
@@ -42,16 +44,85 @@ import { preparePBLScenesForDocumentPersistence } from '@/lib/pbl/v2/runtime/doc
 import { accessDocument, type DocumentMigrationDeps } from '@/lib/document-store';
 import { attachClassroomProjects } from '@/lib/pbl/v3/package-client';
 
+/**
+ * Markers `inlineHtmlAssets` reports instead of a URL when a page's module
+ * graph cannot be made self-contained at all. Neither leaves a trace in the
+ * exported file, so an export carrying such a page looks complete and plays
+ * as a blank frame.
+ */
+const OFFLINE_BROKEN_MARKERS = new Set(['unsupported-importmap-scopes', 'malformed importmap']);
+
+/** Why one interactive page still needs the network after inlining. */
+export interface InteractivePageOffline {
+  /** The page's module graph cannot load offline; `reasons` says why. */
+  broken: boolean;
+  reasons: string[];
+  /** Refs left pointing outside the file that nothing else already reports. */
+  unbundled: string[];
+}
+
+/** The same, summed over every interactive page of an export. */
+export interface InteractiveOfflineReport {
+  /** How many pages cannot run offline. */
+  brokenPages: number;
+  brokenReasons: string[];
+  unbundled: string[];
+}
+
+const NO_OFFLINE_PROBLEM: InteractivePageOffline = {
+  broken: false,
+  reasons: [],
+  unbundled: [],
+};
+
+/**
+ * Split the inliner's `unresolved` into what breaks a page and what merely
+ * stays external. Two kinds are not the user's problem and are dropped: refs
+ * a fetch failure already reports, and the page's own media sources when the
+ * export carries no playback media and skips them on purpose.
+ */
+function classifyUnresolved(
+  unresolved: readonly string[],
+  report: InlineReport,
+  sourceHtml: string,
+  skipMedia: boolean,
+): InteractivePageOffline {
+  const alreadyReported = new Set(report.failed.map((failure) => failure.url));
+  const skippedOnPurpose = skipMedia
+    ? new Set(
+        analyzeHtmlAssetInventory(sourceHtml)
+          .attributeAssets.filter(isMediaSource)
+          .map((asset) => asset.url),
+      )
+    : new Set<string>();
+  const reasons: string[] = [];
+  const unbundled: string[] = [];
+  for (const ref of unresolved) {
+    if (OFFLINE_BROKEN_MARKERS.has(ref)) reasons.push(ref);
+    else if (!alreadyReported.has(ref) && !skippedOnPurpose.has(ref)) unbundled.push(ref);
+  }
+  return { broken: reasons.length > 0, reasons, unbundled };
+}
+
 export async function inlineSceneContent(
   content: SceneContent,
   options?: InlineOptions,
   useSdk = false,
-): Promise<{ content: SceneContent; report: InlineReport }> {
+): Promise<{ content: SceneContent; report: InlineReport; offline: InteractivePageOffline }> {
   if (content?.type !== 'interactive' || !('html' in content) || !content.html) {
-    return { content, report: { inlined: [], failed: [] } };
+    return { content, report: { inlined: [], failed: [] }, offline: NO_OFFLINE_PROBLEM };
   }
-  const { html, report } = await inlineExportHtmlAssets(content.html, options, useSdk);
-  return { content: { ...content, html }, report };
+  const sourceHtml = content.html;
+  const { html, report, unresolved } = await inlineExportHtmlAssets(
+    sourceHtml,
+    options,
+    useSdk,
+  );
+  return {
+    content: { ...content, html },
+    report,
+    offline: classifyUnresolved(unresolved, report, sourceHtml, options?.skipMedia === true),
+  };
 }
 
 const log = createLogger('ExportClassroom');
@@ -76,6 +147,8 @@ export interface ClassroomExportSnapshot {
   stageName: string;
   inlineFailures: InlineReport['failed'];
   missingAudioCount: number;
+  /** Interactive pages that still need the network, and what was left external. */
+  interactiveOffline: InteractiveOfflineReport;
 }
 
 /** What a snapshot collects; every payload is collected by default. */
@@ -110,6 +183,7 @@ export interface ClassroomExportZip {
   fileName: string;
   inlineFailures: InlineReport['failed'];
   missingAudioCount: number;
+  interactiveOffline: InteractiveOfflineReport;
 }
 
 /** File-system-safe base name for an exported classroom. */
@@ -162,6 +236,11 @@ export async function buildClassroomExportSnapshot(
 
   let missingAudioCount = 0;
   const aggregateReport: InlineReport = { inlined: [], failed: [] };
+  const interactiveOffline: InteractiveOfflineReport = {
+    brokenPages: 0,
+    brokenReasons: [],
+    unbundled: [],
+  };
 
   // 3. Collect the roster from the in-memory stage (single source of truth;
   // the in-memory stage already carries any lazily migrated voice fields).
@@ -230,7 +309,7 @@ export async function buildClassroomExportSnapshot(
 
   const sharedFetcher = createAssetFetcher({ fetchImpl: createProxiedFetch() });
   const prepareSceneContent = async (sceneContent: SceneContent) => {
-    const { content, report } = await inlineSceneContent(
+    const { content, report, offline } = await inlineSceneContent(
       sceneContent,
       { fetcher: sharedFetcher, skipMedia: !inlineMedia },
       options.useExporterSdk,
@@ -240,6 +319,12 @@ export async function buildClassroomExportSnapshot(
     for (const failure of report.failed)
       if (!aggregateReport.failed.some((existing) => existing.url === failure.url))
         aggregateReport.failed.push(failure);
+    if (offline.broken) interactiveOffline.brokenPages += 1;
+    for (const reason of offline.reasons)
+      if (!interactiveOffline.brokenReasons.includes(reason))
+        interactiveOffline.brokenReasons.push(reason);
+    for (const ref of offline.unbundled)
+      if (!interactiveOffline.unbundled.includes(ref)) interactiveOffline.unbundled.push(ref);
     return content;
   };
 
@@ -358,6 +443,7 @@ export async function buildClassroomExportSnapshot(
     stageName: latestName,
     inlineFailures: aggregateReport.failed,
     missingAudioCount,
+    interactiveOffline,
   };
 }
 
@@ -385,6 +471,7 @@ export async function buildClassroomExportZip(
     fileName: `${classroomExportBaseName(snapshot.stageName)}${CLASSROOM_ZIP_EXTENSION}`,
     inlineFailures: snapshot.inlineFailures,
     missingAudioCount: snapshot.missingAudioCount,
+    interactiveOffline: snapshot.interactiveOffline,
   };
 }
 
@@ -414,20 +501,19 @@ export function useExportClassroom() {
     const toastId = toast.loading(t('export.exporting'));
 
     try {
-      const { zip, fileName, inlineFailures, missingAudioCount } = await buildClassroomExportZip(
-        stage,
-        scenes,
-        undefined,
-        useSdk,
-      );
+      const { zip, fileName, inlineFailures, missingAudioCount, interactiveOffline } =
+        await buildClassroomExportZip(stage, scenes, undefined, useSdk);
 
       saveAs(zip, fileName);
 
-      const partialCount = inlineFailures.length + missingAudioCount;
-      if (partialCount > 0) {
+      const brokenPages = interactiveOffline.brokenPages;
+      const partialCount =
+        inlineFailures.length + missingAudioCount + interactiveOffline.unbundled.length;
+      if (partialCount > 0 || brokenPages > 0) {
         log.warn('Some referenced assets could not be bundled:', {
           inlineFailures,
           missingAudioCount,
+          interactiveOffline,
         });
         const hosts = [
           ...new Set(
@@ -440,10 +526,18 @@ export function useExportClassroom() {
             }),
           ),
         ];
-        toast.warning(t('export.inlinePartial', { count: partialCount }), {
-          id: toastId,
-          description: hosts.length > 0 ? hosts.join(', ') : undefined,
-        });
+        const description = [
+          hosts.length > 0 ? hosts.join(', ') : undefined,
+          brokenPages > 0 ? t('export.interactiveOffline', { count: brokenPages }) : undefined,
+        ]
+          .filter((line): line is string => !!line)
+          .join(' ');
+        toast.warning(
+          partialCount > 0
+            ? t('export.inlinePartial', { count: partialCount })
+            : t('export.interactiveOffline', { count: brokenPages }),
+          { id: toastId, description: description || undefined },
+        );
       } else {
         toast.success(t('export.exportSuccess'), { id: toastId });
       }

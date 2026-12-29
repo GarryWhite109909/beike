@@ -28,6 +28,8 @@ any edit:
    generation completes: do not offer to edit it or to generate its remaining
    pages (the generation is already producing them) — tell the user to wait.
 
+For a deck-wide visual redesign, read the available `presentation-design` skill and its visual-direction reference. Apply its selected specialists within the existing edit scope. For a local layout or element repair, continue with `slide-craft`. Preserve the source design unless the request changes it.
+
 ## Read before every change
 
 Read the target page with `read_stage path:/scenes/<order|id>`
@@ -136,6 +138,12 @@ render costs a tool call and time the user waits through. Do not preview
 pages you did not touch, and do not loop past the budget: if two rounds have
 not converged, leave that page, carry on with the rest of the request, and note
 what remains on it in the final report instead of burning the run on one page.
+
+Before spending a preview and after each layout-sensitive patch, run
+`audit_slide_layout {stageId, sceneId}`. It is a cheap preflight for likely text
+overflow, canvas or safe-margin violations, very small text, low contrast on a
+known solid backdrop, and overlapping text boxes. Treat its findings as leads
+to confirm, fix and re-check — the render remains the visual authority.
 
 ## Narration audio follows text
 

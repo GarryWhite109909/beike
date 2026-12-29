@@ -38,6 +38,7 @@ import { remarkSelectiveSingleDollarMath } from '@/lib/workbench/markdown-math';
 import { wbStyles as styles } from './chat-styles';
 import { LessonDiagram } from './lesson-diagram';
 import { CourseLink } from './course-link';
+import { openDeliverablePreview } from '@/lib/workbench/deliverable-preview';
 
 const REMARK_PLUGINS = [
   remarkCjkFriendly,
@@ -51,6 +52,14 @@ const STREAMDOWN_PLUGINS = {
   // the hardened options (formula-defined macros disabled).
   math: createSafeMathPlugin({ singleDollarTextMath: false }),
 } as const;
+
+function sessionFileKey(href: string | undefined, sessionId: string | undefined): string | null {
+  if (!href || !sessionId) return null;
+  const prefix = '/api/agent/sessions/' + sessionId + '/files/';
+  if (!href.startsWith(prefix)) return null;
+  const [key, query] = href.slice(prefix.length).split('?');
+  return /^[a-f0-9]{64}$/.test(key ?? '') && query === 'view=1' ? key : null;
+}
 
 const LESSON_PLUGINS = {
   ...STREAMDOWN_PLUGINS,
@@ -149,6 +158,7 @@ export function TextBlock({
   lessonFiles,
   teachingParagraphs = false,
   paced = false,
+  sessionId,
 }: {
   text: string;
   streaming?: boolean;
@@ -157,6 +167,7 @@ export function TextBlock({
   teachingParagraphs?: boolean;
   /** Commit each supplied lesson text update in the same render. */
   paced?: boolean;
+  sessionId?: string | null;
   /**
    * Courses that get no card under this text: carded earlier in the same
    * answer, or among the cards at its tail (`chat-timeline`).
@@ -164,6 +175,18 @@ export function TextBlock({
   excludeCourseCards?: ReadonlySet<string>;
 }) {
   const navigation = useWorkbenchCourseNavigation();
+  const components = useMemo(() => {
+    if (!sessionId) return COMPONENTS;
+    return {
+      ...COMPONENTS,
+      a: ({ href, children, ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { readonly node?: unknown }) => {
+        const key = sessionFileKey(href, sessionId);
+        const { node: _node, ...anchor } = rest;
+        if (!key) return <a href={href} {...anchor}>{children}</a>;
+        return <a href={href} {...anchor} onClick={(event) => { event.preventDefault(); openDeliverablePreview({ sessionId, key }); }}>{children}</a>;
+      },
+    };
+  }, [sessionId]);
   const plugins = useMemo(() => {
     if (variant !== 'lesson') return REMARK_PLUGINS;
     return [
@@ -197,7 +220,7 @@ export function TextBlock({
                 isAnimating={variant === 'lesson' && streaming && index === segments.length - 1}
                 remend={REMEND}
                 controls={CONTROLS}
-                components={variant === 'lesson' ? LESSON_COMPONENTS : COMPONENTS}
+                components={variant === 'lesson' ? LESSON_COMPONENTS : components}
                 allowedTags={variant === 'lesson' ? LESSON_ALLOWED_TAGS : undefined}
                 parseIncompleteMarkdown={streaming && index === segments.length - 1}
               >

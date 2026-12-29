@@ -68,6 +68,7 @@ import {
   Presentation,
   Scissors,
   Sparkles,
+  Terminal,
   Users,
   Volume2,
   Wrench,
@@ -580,6 +581,34 @@ export function presentTool(
       };
 
     // ── The web ──────────────────────────────────────────────────────────────
+    case 'image_search': {
+      const trusted = asRecord(d.trusted);
+      const resultCount = num(trusted.resultCount);
+      const attachedImages = num(trusted.attachedImages);
+      if (resultCount !== undefined) {
+        chips.push({
+          label: t('workbench.tool.chip.results', { count: resultCount }),
+          tone: 'accent',
+        });
+      }
+      if (attachedImages !== undefined) {
+        chips.push({
+          label: t('workbench.tool.chip.attachedImages', { count: attachedImages }),
+          tone: 'neutral',
+        });
+      }
+      return {
+        icon: ImageIcon,
+        label: t('workbench.tool.label.imageSearch'),
+        subject: str(trusted.query) ?? str(args.query),
+        chips,
+        hidePayload: true,
+        ...(failed
+          ? { errorText: errorLine(t('workbench.tool.error.imageSearch'), node.toolResultText) }
+          : {}),
+      };
+    }
+
     case 'web_search': {
       const sources = num(d.sources);
       if (sources !== undefined) {
@@ -618,6 +647,123 @@ export function presentTool(
           : {}),
       };
     }
+
+    case 'todo_write':
+    case 'task':
+    case 'task_list':
+    case 'task_output':
+    case 'task_append':
+    case 'task_stop':
+    case 'task_resume':
+    case 'run_code': {
+      const labels = {
+        todo_write: 'workbench.tasks.progress',
+        task: 'workbench.tasks.delegate',
+        task_list: 'workbench.tasks.background',
+        task_output: 'workbench.tasks.background',
+        task_append: 'workbench.tasks.update',
+        task_stop: 'workbench.tasks.stop',
+        task_resume: 'workbench.tasks.update',
+        run_code: 'workbench.tasks.code',
+      } as const;
+      return {
+        icon: name === 'run_code' ? Terminal : ListTree,
+        label: t(labels[name]),
+        subject: str(args.description) ?? str(d.description),
+        chips,
+        ...(failed ? { errorText: errorLine(t('workbench.tool.error.generic')) } : {}),
+      };
+    }
+    case 'browser':
+      return {
+        icon: Globe,
+        label: t('workbench.tool.label.runCommand'),
+        subject: str(args.file) ?? str(args.url) ?? str(args.sandboxPort) ?? 'HTML',
+        chips,
+        ...(failed
+          ? { errorText: errorLine(t('workbench.tool.error.generic'), node.toolResultText) }
+          : {}),
+      };
+    case 'workspace_file':
+      return {
+        icon: Pencil,
+        label: t('workbench.tool.label.writeFile'),
+        subject: str(args.name) ?? str(args.action) ?? 'workspace',
+        chips,
+        ...(failed
+          ? { errorText: errorLine(t('workbench.tool.error.generic'), node.toolResultText) }
+          : {}),
+      };
+    case 'fs_list':
+    case 'fs_read':
+    case 'fs_grep':
+    case 'fs_glob':
+      return {
+        icon: FolderTree,
+        label: t('workbench.tool.label.readFile'),
+        subject: str(args.path) ?? str(args.query),
+        chips,
+        ...(failed
+          ? { errorText: errorLine(t('workbench.tool.error.readFile'), node.toolResultText) }
+          : {}),
+      };
+    case 'fs_write':
+    case 'fs_edit':
+    case 'fs_edit_hashline':
+      return {
+        icon: Pencil,
+        label: t('workbench.tool.label.writeFile'),
+        subject: str(args.path),
+        chips,
+        ...(failed
+          ? { errorText: errorLine(t('workbench.tool.error.writeFile'), node.toolResultText) }
+          : {}),
+      };
+    case 'local_terminal':
+    case 'sandbox_run': {
+      const engine = str(args.engine);
+      const purpose = str(args.purpose);
+      if (engine) chips.push({ label: engine, tone: 'neutral' });
+      return {
+        icon: Terminal,
+        label: t('workbench.tool.label.runCommand'),
+        subject: purpose ?? str(args.command) ?? str(args.cwd),
+        chips,
+        ...(failed
+          ? { errorText: errorLine(t('workbench.tool.error.runCommand'), node.toolResultText) }
+          : {}),
+      };
+    }
+
+    case 'process_output':
+    case 'sandbox_command_status': {
+      return {
+        icon: Terminal,
+        label: t('workbench.tool.label.readCommandOutput'),
+        subject: str(args.taskId) ?? str(args.commandId),
+        chips,
+        ...(failed
+          ? {
+              errorText: errorLine(
+                t('workbench.tool.error.readCommandOutput'),
+                node.toolResultText,
+              ),
+            }
+          : {}),
+      };
+    }
+
+    case 'process_stop':
+    case 'sandbox_cancel_command':
+      return {
+        icon: Terminal,
+        label: t('workbench.tool.label.stopCommand'),
+        subject: str(args.taskId) ?? str(args.commandId),
+        chips,
+        ...(failed
+          ? { errorText: errorLine(t('workbench.tool.error.stopCommand'), node.toolResultText) }
+          : {}),
+      };
 
     // Pi-native skill invocation is a `read` of SKILL.md. It is not a course
     // tool: the timeline renders it as its own skill bar, not folded into

@@ -41,6 +41,8 @@ const blankFold: WorkbenchFold = {
   skillId: null,
   skillViolations: [],
   plan: [],
+  workSteps: [],
+  backgroundTasks: [],
   pages: {},
   chat: [],
   libraryRevision: 0,

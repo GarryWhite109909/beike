@@ -433,7 +433,7 @@ function officialEndpointOf(provider: Pick<Provider, 'preset' | 'baseUrl'>): str
 
 function workspacePresetProblem(preset: ProviderPreset): string | undefined {
   if (preset.capabilities.chat?.registryId === 'bedrock') {
-    return 'Amazon Bedrock can only be configured by the deployment (openmaic.yml)';
+    return 'Amazon Bedrock can only be configured by the deployment (deployment configuration)';
   }
   // A provider the server signs in to is offered where this installation can use it.
   const adapter = serverLanguageModelAdapter(preset.capabilities.chat?.registryId ?? '');
@@ -441,10 +441,10 @@ function workspacePresetProblem(preset: ProviderPreset): string | undefined {
   if (adapterProblem) return adapterProblem.message;
   // The settings take one key per provider; a key pair stays in openmaic.yml.
   if (preset.requiresCredentials) {
-    return `${preset.name} authenticates with a key pair, which only the deployment (openmaic.yml) can configure`;
+    return `${preset.name} authenticates with a key pair, which only the deployment (deployment configuration) can configure`;
   }
   if (preset.requiresBaseUrl && !preset.capabilities.chat) {
-    return `A custom endpoint for ${preset.name} can only be configured by the deployment (openmaic.yml)`;
+    return `A custom endpoint for ${preset.name} can only be configured by the deployment (deployment configuration)`;
   }
   for (const [capability, target] of Object.entries(preset.capabilities) as [
     SlotCapability,
@@ -453,7 +453,7 @@ function workspacePresetProblem(preset: ProviderPreset): string | undefined {
     if (capability === 'chat') continue;
     const endpoint = target.baseUrl ?? registryDefaultBaseUrl(capability, target.registryId);
     if (endpoint && isLocalEndpoint(endpoint)) {
-      return `The ${preset.name} preset runs on the server's own network; only the deployment (openmaic.yml) can configure it`;
+      return `The ${preset.name} preset runs on the server's own network; only the deployment (deployment configuration) can configure it`;
     }
   }
   return undefined;
@@ -719,7 +719,7 @@ async function checkProvider(id: string, provider: Provider): Promise<void> {
   if (provider.proxy) {
     throw new ModelSettingsError(
       'INVALID_PROVIDER',
-      'A proxy can only be configured by the deployment (openmaic.yml)',
+      'A proxy can only be configured by the deployment (deployment configuration)',
     );
   }
   // Only chat goes through the pinned, redirect-refusing transport: media,
@@ -733,7 +733,7 @@ async function checkProvider(id: string, provider: Provider): Promise<void> {
       'INVALID_PROVIDER',
       regional
         ? `${preset.name} takes only its official regional endpoint (${regional})`
-        : `A custom endpoint for ${preset.name} can only be configured by the deployment (openmaic.yml)`,
+        : `A custom endpoint for ${preset.name} can only be configured by the deployment (deployment configuration)`,
     );
   }
   // A local model server's default endpoint is the server's own network: a

@@ -81,7 +81,7 @@ async function refused(response: Response, field?: string) {
   expect(response.status).toBe(400);
   const error = await response.json();
   expect(error.errorCode).toBe('INVALID_REQUEST');
-  expect(error.error).toContain('#migrating-from-the-legacy-configuration');
+  expect(error.error).toContain('the deployment configuration');
   if (field) expect(error.error).toContain(field);
   expect(error.error).not.toContain(marker);
   expect(fetch).not.toHaveBeenCalled();

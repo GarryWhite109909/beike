@@ -46,6 +46,7 @@ import { buildPrompt, PROMPT_IDS } from './prompts/index.js';
 import { buildSlideContentPrompt } from './scene-prompts.js';
 import {
   formatAdditionalWidgetRequirements,
+  formatWidgetVariable,
   formatWidgetVariables,
   resolveWidgetDesignIdea,
 } from './widget-outline-format.js';
@@ -174,10 +175,63 @@ function convertInteractiveConfigToWidget(
 }
 
 /**
+ * Words that name a 3D page outright. Nothing else in the brief can talk these
+ * out of it, so a physics lesson that asks for a 3D 打点计时器 gets the 3D page
+ * instead of a 2D simulation.
+ */
+const EXPLICIT_3D = /(?:^|[^a-z])3d(?:[^a-z]|$)|三维|立体|apparatus/;
+
+/** 建模 on its own can be mathematical modelling, so it needs the guards below. */
+const MODELING = /建模/;
+
+/**
+ * Physical objects a learner can take apart. This is inferred intent, so it only
+ * counts when neither guard fires. Bare 结构 and bare 模型 are deliberately
+ * absent: 系统结构 / 数据结构 / 文章结构 are diagrams and 概率模型 / 回归模型 are
+ * formulas, while 结构模型 / 实物模型 name a thing that exists.
+ */
+const OBJECT_INTENT = /装置|仪器|器材|零件|拆解|装配图|爆炸视图|结构模型|实物模型/;
+
+/** Physical lab instruments whose names carry no 3D word of their own. */
+const LAB_DEVICE =
+  /打点计时器|计时器|测力计|弹簧秤|天平|示波器|电路板|传感器|滑轮组|显微镜|温度计|电流表|电压表/;
+
+/** Abstract senses of 模型 / 建模 that are formulas, data or a competition - never 3D. */
+const ABSTRACT_MODEL =
+  /数学模型|数学建模|建模竞赛|数据模型|模型方程|模型训练|概率模型|回归模型|线性模型|概念模型|理论模型|经济模型|language model|data model|mathematical model/;
+
+/** Deliverables that are not an object: a procedure, a diagram, a program, a derivation. */
+const NON_OBJECT_TASK =
+  /步骤|流程图|流程|代码|编程|算法|函数|公式|推导|证明|计算|解题|习题|用法|使用方法/;
+
+/**
+ * Whether a brief asks for a 3D page: an explicit 3D word settles it, while
+ * inferred object intent has to survive both guards, so 实验装置的操作步骤 stays a
+ * diagram and 函数模型 stays a simulation.
+ *
+ * Exported because the decision has a SECOND consumer: the agent runtime
+ * force-loads the 3D workflow skill on exactly the turns this returns true for.
+ * A second copy of these word lists would drift, and a drifted one fails in the
+ * worst direction — a turn routed to a 3D page whose workflow never reached the
+ * model, or a formula lesson that pays for a 3D skill it does not need.
+ */
+export function requestsVisualization3d(text: string): boolean {
+  const lower = text.toLowerCase();
+  if (EXPLICIT_3D.test(lower)) return true;
+  return (
+    !ABSTRACT_MODEL.test(lower) &&
+    !NON_OBJECT_TASK.test(lower) &&
+    (MODELING.test(lower) || OBJECT_INTENT.test(lower) || LAB_DEVICE.test(lower))
+  );
+}
+
+/**
  * Infer widget type from concept characteristics
  */
 function inferWidgetType(subject: string, concept: string, designIdea: string): WidgetType {
   const text = (subject + ' ' + concept + ' ' + designIdea).toLowerCase();
+
+  if (requestsVisualization3d(text)) return 'visualization3d';
 
   // Rule-based inference
   if (
@@ -204,6 +258,63 @@ function inferWidgetType(subject: string, concept: string, designIdea: string): 
   return 'simulation';
 }
 
+/** The visualizationType values the 3D prompt knows how to render. */
+const VISUALIZATION_TYPES = [
+  'molecular',
+  'solar',
+  'anatomy',
+  'geometry',
+  'physics',
+  'apparatus',
+  'custom',
+] as const;
+
+type NormalizedVisualizationType = (typeof VISUALIZATION_TYPES)[number];
+
+/** Fields an apparatus outline carries instead of an explicit visualizationType. */
+const APPARATUS_OUTLINE_KEYS = ['parts', 'demo', 'demoSteps', 'controls', 'explode'] as const;
+
+const APPARATUS_INTENT = /apparatus|装置|仪器|器材|拆解|explod|装配|三维|3d|建模/;
+
+/**
+ * Resolve `visualizationType` for the 3D prompt. Unknown or missing values fall
+ * back to `custom`, except when the outline already carries apparatus fields
+ * (parts / demo / controls) or the brief asks for a 装置: those outlines mean the
+ * apparatus mode even without a declared type.
+ */
+function resolveVisualizationType(widgetOutline: WidgetOutline): NormalizedVisualizationType {
+  const declared =
+    typeof widgetOutline.visualizationType === 'string'
+      ? widgetOutline.visualizationType.trim().toLowerCase()
+      : '';
+  if ((VISUALIZATION_TYPES as readonly string[]).includes(declared)) {
+    return declared as NormalizedVisualizationType;
+  }
+
+  const carriesApparatusFields = APPARATUS_OUTLINE_KEYS.some((key) => {
+    const value = widgetOutline[key];
+    if (Array.isArray(value)) return value.length > 0;
+    if (typeof value === 'object' && value !== null) return Object.keys(value).length > 0;
+    return typeof value === 'string' ? value.trim() !== '' : Boolean(value);
+  });
+  const intent = `${widgetOutline.concept ?? ''} ${widgetOutline.designIdea ?? ''}`.toLowerCase();
+  if (carriesApparatusFields || APPARATUS_INTENT.test(intent)) return 'apparatus';
+  return 'custom';
+}
+
+/**
+ * Render `objects` / `interactions` as readable prompt lines. Entries may be
+ * plain strings or records such as `{ id: 'coil', name: '线圈', role: '...' }`.
+ */
+function formatVisualizationEntries(entries: unknown, emptyText: string): string {
+  if (!Array.isArray(entries)) return emptyText;
+  const lines = entries
+    .map((entry) => formatWidgetVariable(entry))
+    .filter((line) => line !== '')
+    .map((line) => `- ${line}`);
+  return lines.length > 0 ? lines.join('\n') : emptyText;
+}
+
 /**
  * Build widgetOutline from interactiveConfig for backward compatibility
  */
@@ -224,8 +335,12 @@ function buildWidgetOutline(
       return { ...base, language: 'python' };
     case 'game':
       return { ...base, gameType: 'quiz' };
-    case 'visualization3d':
-      return { ...base, visualizationType: 'custom', objects: [] };
+    case 'visualization3d': {
+      const intent = `${config.conceptName} ${config.conceptOverview} ${config.designIdea}`.toLowerCase();
+      const apparatus =
+        APPARATUS_INTENT.test(intent) || OBJECT_INTENT.test(intent) || LAB_DEVICE.test(intent);
+      return { ...base, visualizationType: apparatus ? 'apparatus' : 'custom', objects: [] };
+    }
     default:
       return base;
   }
@@ -1352,18 +1467,27 @@ export async function generateWidgetContent(
       };
       break;
 
-    case 'visualization3d':
+    case 'visualization3d': {
       promptId = PROMPT_IDS.VISUALIZATION3D_CONTENT;
       variables = {
         title: outline.title,
-        visualizationType: widgetOutline.visualizationType || 'custom',
+        visualizationType: resolveVisualizationType(widgetOutline),
         description: outline.description,
         keyPoints: (outline.keyPoints || []).join('\n'),
-        objects: widgetOutline.objects || [],
-        interactions: widgetOutline.interactions || [],
+        // Entries arrive as strings or records (e.g. { id, name, role }); both
+        // reach the 3D prompt as readable lines instead of `[object Object]`.
+        objects: formatVisualizationEntries(
+          widgetOutline.objects,
+          '(not specified - infer the removable parts from the description and key points)',
+        ),
+        interactions: formatVisualizationEntries(
+          widgetOutline.interactions,
+          '(not specified - provide the interactions this visualization type needs)',
+        ),
         languageDirective: languageDirective || '',
       };
       break;
+    }
 
     case 'procedural-skill':
       if (!options.allowProceduralSkill) {

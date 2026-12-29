@@ -1,0 +1,589 @@
+.ticker-lab {
+  min-height: 100dvh;
+  background: #f2f6f6;
+  color: #17323b;
+}
+.ticker-wrap {
+  max-width: 1340px;
+  margin: auto;
+  padding: 32px clamp(20px, 4vw, 56px) 30px;
+}
+.ticker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 32px;
+  padding-bottom: 24px;
+}
+.ticker-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #627982;
+  font-size: 12px;
+  text-decoration: none;
+}
+.ticker-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 26px;
+  color: #13758a;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+}
+.ticker-header h1 {
+  margin: 8px 0 7px;
+  font-size: clamp(32px, 4vw, 46px);
+  font-weight: 650;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+.ticker-subtitle {
+  color: #647982;
+  font-size: 14px;
+}
+.ticker-outcome {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 205px;
+  padding: 14px 17px;
+  border: 1px solid #d8e4e4;
+  border-radius: 12px;
+  background: #ffffffa6;
+}
+.ticker-outcome span,
+.ticker-outcome small {
+  color: #7b8d92;
+  font-size: 10px;
+}
+.ticker-outcome strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ticker-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px;
+  gap: 15px;
+  align-items: stretch;
+}
+.ticker-model-card,
+.ticker-controls,
+.ticker-data {
+  border: 1px solid #dbe5e5;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 10px 32px -27px #34535b;
+}
+.ticker-model-card {
+  min-width: 0;
+  overflow: hidden;
+}
+.ticker-model-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 18px;
+  border-bottom: 1px solid #edf1f1;
+  color: #3c555c;
+  font-size: 11px;
+}
+.ticker-model-top > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ticker-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: #49b79b;
+  box-shadow: 0 0 0 3px #49b79b24;
+}
+.ticker-model-caption {
+  margin-left: 8px;
+  color: #95a4a7;
+}
+.ticker-model-top button,
+.ticker-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #dbe5e5;
+  border-radius: 8px;
+  background: #fff;
+  color: #49636a;
+  font-size: 11px;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    transform 0.18s;
+}
+.ticker-model-top button:hover,
+.ticker-actions button:hover {
+  border-color: #8dc4c4;
+  background: #f4fafa;
+}
+.ticker-scene-wrap {
+  position: relative;
+  height: clamp(350px, 42vw, 485px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 47%, #fafdfe 0%, #eff5f5 70%, #e9f0f0 100%);
+}
+.ticker-scene {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.ticker-scene:active {
+  cursor: grabbing;
+}
+.ticker-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ticker-scene-label,
+.ticker-scene-badge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #dce7e7;
+  border-radius: 7px;
+  background: #ffffffce;
+  color: #61777d;
+  backdrop-filter: blur(8px);
+  font-size: 10px;
+}
+.ticker-scene-label {
+  bottom: 14px;
+  left: 15px;
+  padding: 7px 9px;
+}
+.ticker-scene-badge {
+  top: 14px;
+  right: 14px;
+  padding: 7px 9px;
+}
+.ticker-scene-badge span {
+  height: 12px;
+  width: 1px;
+  background: #cbdada;
+}
+.ticker-model-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px 14px;
+  border-top: 1px solid #edf1f1;
+}
+.ticker-model-bottom > p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 auto 0 0;
+  color: #63777d;
+  font-size: 10px;
+}
+.ticker-model-bottom > p svg {
+  color: #45969b;
+}
+.ticker-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ticker-actions button {
+  min-height: 32px;
+  font-size: 10px;
+}
+.ticker-actions .ticker-play {
+  border-color: #146f83;
+  background: #146f83;
+  color: white;
+}
+.ticker-actions .ticker-play:disabled {
+  opacity: 0.48;
+}
+.ticker-actions .is-recording {
+  border-color: #c64949;
+  color: #b33131;
+  background: #fff6f5;
+}
+.ticker-actions button:disabled {
+  opacity: 0.42;
+}
+.ticker-record-status {
+  min-height: 13px;
+  width: 100%;
+  text-align: right;
+  color: #789095;
+  font-size: 9px;
+}
+.ticker-controls {
+  padding: 17px 17px 15px;
+}
+.ticker-section-heading,
+.ticker-data > header,
+.ticker-data > header > div {
+  display: flex;
+  align-items: center;
+}
+.ticker-section-heading {
+  justify-content: space-between;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #edf1f1;
+}
+.ticker-section-heading > div,
+.ticker-data > header > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ticker-section-heading > div > span,
+.ticker-data > header > div > span {
+  color: #56a7a6;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+}
+.ticker-section-heading h2,
+.ticker-data h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.ticker-section-heading > small {
+  color: #8e9fa2;
+  font-size: 9px;
+}
+.ticker-control {
+  display: block;
+  margin-top: 18px;
+}
+.ticker-control > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #566c72;
+  font-size: 11px;
+}
+.ticker-control b {
+  color: #146f83;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ticker-control input[type='range'] {
+  width: 100%;
+  margin: 14px 0 4px;
+  accent-color: #187b8e;
+}
+.ticker-control > div {
+  display: flex;
+  justify-content: space-between;
+  color: #a0adaf;
+  font-size: 9px;
+}
+.ticker-control > span select {
+  border: 0;
+  border-bottom: 1px solid #aac6c7;
+  background: transparent;
+  color: #136f81;
+  font: inherit;
+  outline: 0;
+}
+.ticker-control > small {
+  display: block;
+  margin-top: 8px;
+  color: #87989c;
+  font-size: 9px;
+}
+.ticker-hypothesis {
+  margin-top: 22px;
+  padding: 13px 14px;
+  border: 1px solid #d8e9e8;
+  border-radius: 9px;
+  background: linear-gradient(140deg, #f0f8f7, #f8fbfa);
+}
+.ticker-hypothesis > span,
+.ticker-insight > span {
+  color: #168194;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+.ticker-hypothesis p {
+  margin-top: 7px;
+  color: #4e666c;
+  font-size: 11px;
+  line-height: 1.75;
+}
+.ticker-key {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 9px 12px;
+  margin-top: 17px;
+  padding: 12px 2px;
+  border-bottom: 1px solid #edf1f1;
+}
+.ticker-key span {
+  color: #829398;
+  font-size: 10px;
+}
+.ticker-key strong {
+  color: #284950;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+}
+.ticker-disassemble {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 14px;
+  color: #778b90;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.ticker-disassemble svg {
+  flex: none;
+  color: #318890;
+}
+.ticker-data {
+  margin-top: 15px;
+  padding: 18px 20px;
+}
+.ticker-data > header {
+  justify-content: space-between;
+  gap: 12px;
+}
+.ticker-data > header p {
+  color: #819297;
+  font-size: 10px;
+}
+.ticker-data-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(200px, 0.8fr);
+  gap: 26px;
+  margin-top: 20px;
+}
+.ticker-data-chart {
+  display: grid;
+  gap: 10px;
+}
+.ticker-bar-row {
+  display: grid;
+  grid-template-columns: 98px 1fr 65px;
+  align-items: center;
+  gap: 10px;
+  color: #63787e;
+  font-size: 9px;
+}
+.ticker-bar-row > strong {
+  text-align: right;
+  color: #27545f;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 9px;
+  font-weight: 500;
+}
+.ticker-bar-row > i {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #edf3f2;
+}
+.ticker-bar-row > i > b {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #5cb7aa, #147b8d);
+  transition: width 0.25s;
+}
+.ticker-insight {
+  align-self: start;
+  padding: 14px;
+  border-radius: 10px;
+  background: #f2f8f7;
+}
+.ticker-insight > strong {
+  display: block;
+  margin-top: 8px;
+  color: #23484e;
+  font-size: 12px;
+}
+.ticker-insight p {
+  margin-top: 7px;
+  color: #71868a;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.ticker-table-wrap {
+  overflow-x: auto;
+  margin-top: 19px;
+  border-top: 1px solid #edf1f1;
+}
+.ticker-table-wrap table {
+  width: 100%;
+  min-width: 440px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.ticker-table-wrap th,
+.ticker-table-wrap td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #f0f3f3;
+  color: #788a8f;
+  font-size: 9px;
+  font-weight: 400;
+}
+.ticker-table-wrap td {
+  color: #39565d;
+  font-family: var(--font-geist-mono), monospace;
+}
+.ticker-data-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 35px 12px 22px;
+  text-align: center;
+}
+.ticker-data-empty > span {
+  color: #3d5b61;
+  font-size: 12px;
+  font-weight: 550;
+}
+.ticker-data-empty p {
+  margin: 7px 0 13px;
+  color: #89999d;
+  font-size: 10px;
+}
+.ticker-data-empty button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #13758a;
+  font-size: 10px;
+}
+.ticker-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 2px;
+  color: #9aa8aa;
+  font-size: 9px;
+}
+@media (max-width: 900px) {
+  .ticker-workspace {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 10px;
+  }
+  .ticker-wrap {
+    padding-inline: 18px;
+  }
+  .ticker-model-bottom {
+    align-items: flex-start;
+  }
+  .ticker-model-bottom > p {
+    width: 100%;
+  }
+  .ticker-data-grid {
+    gap: 15px;
+  }
+}
+@media (max-width: 680px) {
+  .ticker-wrap {
+    padding: 18px 12px 24px;
+  }
+  .ticker-header {
+    align-items: flex-start;
+    padding-bottom: 16px;
+  }
+  .ticker-outcome {
+    display: none;
+  }
+  .ticker-kicker {
+    margin-top: 18px;
+  }
+  .ticker-subtitle {
+    max-width: 310px;
+    font-size: 12px;
+  }
+  .ticker-workspace {
+    grid-template-columns: 1fr;
+  }
+  .ticker-scene-wrap {
+    height: 340px;
+  }
+  .ticker-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 14px;
+  }
+  .ticker-section-heading,
+  .ticker-hypothesis,
+  .ticker-key,
+  .ticker-disassemble {
+    grid-column: 1/-1;
+  }
+  .ticker-section-heading {
+    margin-bottom: 1px;
+  }
+  .ticker-control {
+    margin-top: 15px;
+  }
+  .ticker-model-top {
+    padding: 12px;
+  }
+  .ticker-model-caption {
+    display: none;
+  }
+  .ticker-model-bottom {
+    padding: 11px;
+  }
+  .ticker-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ticker-actions button {
+    width: 100%;
+  }
+  .ticker-record-status {
+    text-align: left;
+  }
+  .ticker-data {
+    padding: 15px 13px;
+  }
+  .ticker-data > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .ticker-data-grid {
+    grid-template-columns: 1fr;
+  }
+  .ticker-insight {
+    order: -1;
+  }
+  .ticker-bar-row {
+    grid-template-columns: 82px 1fr 55px;
+    gap: 7px;
+  }
+  .ticker-footer {
+    flex-direction: column;
+  }
+  .ticker-disassemble {
+    padding-top: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-bar-row > i > b,
+  .ticker-model-top button,
+  .ticker-actions button {
+    transition: none;
+  }
+}

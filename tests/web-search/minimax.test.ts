@@ -103,12 +103,14 @@ describe('searchWithMiniMax', () => {
         url: 'https://github.com/THU-MAIC/OpenMAIC',
         content: 'OpenMAIC project repository.',
         score: 0,
+        publishedAt: '2026-05-31',
       },
       {
         title: 'https://example.com/fallback',
         url: 'https://example.com/fallback',
         content: '2026-05-30',
         score: 0,
+        publishedAt: '2026-05-30',
       },
     ]);
   });

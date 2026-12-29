@@ -76,6 +76,51 @@ export type ToolEventObserver = (event: AgentToolEvent) => void | Promise<void>;
 
 export type AgentRunOutcome = 'completed' | 'aborted' | 'error' | 'length_truncated';
 
+export interface AgentUsageSummary {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  totalTokens: number;
+}
+
+export interface AgentToolSummary {
+  calls: number;
+  successes: number;
+  errors: number;
+  blocked: number;
+  aborted: number;
+  durationMs: number;
+}
+
+/** Stable, provider-neutral summary for one agent cycle. */
+export interface AgentRunSummary {
+  version: 1;
+  runId: string;
+  actor: ToolActor['actor'];
+  agentId?: string;
+  messageId?: string;
+  parentAttempt?: AgentToolAttemptKey;
+  startedAt: number;
+  endedAt: number;
+  outcome: AgentRunOutcome;
+  stopReason?: string;
+  errorMessage?: string;
+  durationMs: number;
+  stepCount: number;
+  modelStepCount: number;
+  localStepCount: number;
+  toolCallCount: number;
+  successfulToolCallCount: number;
+  failedToolCallCount: number;
+  blockedToolCallCount: number;
+  abortedToolCallCount: number;
+  retryCount: number;
+  continuationCount: number;
+  usage: AgentUsageSummary;
+  tools: Record<string, AgentToolSummary>;
+}
+
 export type AgentLifecycleEvent =
   | (ToolActor & {
       type: 'run_start';
@@ -91,6 +136,7 @@ export type AgentLifecycleEvent =
       toolCallCount: number;
       /** True when the turn settled locally without invoking the model stream transport. */
       localOnly: boolean;
+      usage?: AgentUsageSummary;
       durationMs: number;
       endedAt: number;
     }
@@ -127,6 +173,38 @@ export interface ToolObserverConfig {
   parentAttempt?: AgentToolAttemptKey;
   onEvent?: ToolEventObserver;
   onLifecycleEvent?: AgentLifecycleObserver;
+  /** Called once for every completed run with an aggregate, durable-safe summary. */
+  onRunSummary?: (summary: AgentRunSummary) => void | Promise<void>;
+}
+
+function usageFromMessage(message: AgentMessage | undefined): AgentUsageSummary | undefined {
+  if (message?.role !== 'assistant') return undefined;
+  const usage = (message as AgentMessage & { usage?: Partial<AgentUsageSummary> }).usage;
+  if (!usage) return undefined;
+  const value = (key: keyof AgentUsageSummary) => {
+    const candidate = usage[key];
+    return typeof candidate === 'number' && Number.isFinite(candidate) ? candidate : 0;
+  };
+  return {
+    input: value('input'),
+    output: value('output'),
+    cacheRead: value('cacheRead'),
+    cacheWrite: value('cacheWrite'),
+    totalTokens: value('totalTokens'),
+  };
+}
+
+function emptyUsage(): AgentUsageSummary {
+  return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0 };
+}
+
+function addUsage(target: AgentUsageSummary, value: AgentUsageSummary | undefined): void {
+  if (!value) return;
+  target.input += value.input;
+  target.output += value.output;
+  target.cacheRead += value.cacheRead;
+  target.cacheWrite += value.cacheWrite;
+  target.totalTokens += value.totalTokens;
 }
 
 function emit<T>(
@@ -183,7 +261,14 @@ export function createToolObserver(
 }
 
 function makeToolObserver(config: ToolObserverConfig) {
-  const { identity, createRunId, parentAttempt, onEvent, onLifecycleEvent } = config;
+  const {
+    identity,
+    createRunId,
+    parentAttempt,
+    onEvent,
+    onLifecycleEvent,
+    onRunSummary,
+  } = config;
   const runIdentity = lifecycleActor(identity);
   const parent = parentAttempt && {
     runId: parentAttempt.runId,
@@ -205,8 +290,26 @@ function makeToolObserver(config: ToolObserverConfig) {
         ended: boolean;
       }
     | undefined;
-  // buildAgent configures sequential tool execution, including within one model step.
-  let pending: PendingToolAttempt | undefined;
+  // Concurrent attempts are the norm once a read-only batch runs in parallel,
+  // and a tool call id is not guaranteed unique within one step, so each id
+  // owns a queue instead of a slot.
+  const pending = new Map<string, PendingToolAttempt[]>();
+  let summary: AgentRunSummary | undefined;
+
+  function toolSummary(toolName: string): AgentToolSummary {
+    const existing = summary?.tools[toolName];
+    if (existing) return existing;
+    const created: AgentToolSummary = {
+      calls: 0,
+      successes: 0,
+      errors: 0,
+      blocked: 0,
+      aborted: 0,
+      durationMs: 0,
+    };
+    if (summary) summary.tools[toolName] = created;
+    return created;
+  }
 
   function emitTool(event: AgentToolEvent) {
     emit(onEvent, event, 'Tool execution observer failed');
@@ -220,6 +323,31 @@ function makeToolObserver(config: ToolObserverConfig) {
     if (run) return run;
     run = { id: firstRunId ?? createRunId?.() ?? randomUUID(), started: performance.now() };
     firstRunId = undefined;
+    summary = {
+      version: 1,
+      runId: run.id,
+      actor: identity.actor,
+      ...(identity.actor === 'child'
+        ? { agentId: identity.agentId, messageId: identity.messageId }
+        : {}),
+      ...(parent ? { parentAttempt: parent } : {}),
+      startedAt: Date.now(),
+      endedAt: 0,
+      outcome: 'completed',
+      durationMs: 0,
+      stepCount: 0,
+      modelStepCount: 0,
+      localStepCount: 0,
+      toolCallCount: 0,
+      successfulToolCallCount: 0,
+      failedToolCallCount: 0,
+      blockedToolCallCount: 0,
+      abortedToolCallCount: 0,
+      retryCount: 0,
+      continuationCount: 0,
+      usage: emptyUsage(),
+      tools: {},
+    };
     if (onLifecycleEvent) {
       emitLifecycle({ type: 'run_start', ...runMetadata, runId: run.id, startedAt: Date.now() });
     }
@@ -236,12 +364,20 @@ function makeToolObserver(config: ToolObserverConfig) {
     const current = step ?? startStep();
     if (current.ended) return;
     current.ended = true;
+    if (summary) {
+      summary.stepCount += 1;
+      if (current.transportInvoked) summary.modelStepCount += 1;
+      else summary.localStepCount += 1;
+      summary.toolCallCount += toolCallCount;
+      addUsage(summary.usage, usageFromMessage(message));
+    }
     emitLifecycle({
       type: 'step_end',
       stepKey: current.key,
       ...assistantStatus(message),
       toolCallCount,
       localOnly: !current.transportInvoked,
+      ...(usageFromMessage(message) ? { usage: usageFromMessage(message) } : {}),
       durationMs: performance.now() - current.started,
       endedAt: Date.now(),
     });
@@ -261,10 +397,12 @@ function makeToolObserver(config: ToolObserverConfig) {
     });
   }
 
+  /** The oldest unsettled attempt for this id, if any. */
   function settleAttempt(toolCallId: string) {
-    if (pending?.toolCallId !== toolCallId) return;
-    const attempt = pending;
-    pending = undefined;
+    const queue = pending.get(toolCallId);
+    const attempt = queue?.shift();
+    if (!attempt) return;
+    if (queue?.length === 0) pending.delete(toolCallId);
     return attempt;
   }
 
@@ -280,8 +418,8 @@ function makeToolObserver(config: ToolObserverConfig) {
       toolName: string,
       execute: () => Promise<T>,
     ): Promise<T> {
-      const attempt = pending;
-      if (attempt?.toolCallId !== toolCallId || attempt.toolName !== toolName) return execute();
+      const attempt = pending.get(toolCallId)?.find((entry) => entry.toolName === toolName);
+      if (!attempt) return execute();
       const key = Object.freeze({
         ...attempt.stepKey,
         toolCallId,
@@ -298,6 +436,13 @@ function makeToolObserver(config: ToolObserverConfig) {
     block(toolCallId: string, reason: string) {
       const settled = settleAttempt(toolCallId);
       if (settled?.event) {
+        if (summary) {
+          summary.blockedToolCallCount += 1;
+          const item = toolSummary(settled.event.toolName);
+          item.calls += 1;
+          item.blocked += 1;
+          item.durationMs += performance.now() - settled.started;
+        }
         emitTool({
           type: 'tool_blocked',
           ...settled.event,
@@ -344,10 +489,11 @@ function makeToolObserver(config: ToolObserverConfig) {
           attemptSeq: ++attemptSeq,
           toolName: event.toolName,
         };
-        pending = { ...attempt, started: performance.now() };
+        const started: PendingToolAttempt = { ...attempt, started: performance.now() };
+        pending.set(event.toolCallId, [...(pending.get(event.toolCallId) ?? []), started]);
         if (onEvent) {
-          pending.event = { ...identity, ...attempt, args: event.args, startedAt: Date.now() };
-          emitTool({ type: 'tool_start', ...pending.event });
+          started.event = { ...identity, ...attempt, args: event.args, startedAt: Date.now() };
+          emitTool({ type: 'tool_start', ...started.event });
         }
       } else if (event.type === 'tool_execution_end') {
         const settled = settleAttempt(event.toolCallId);
@@ -355,8 +501,27 @@ function makeToolObserver(config: ToolObserverConfig) {
         // Pi emits an error result even when execution stopped on cancellation.
         // Keep the start unpaired in that case so a consumer can see interruption.
         if (signal.aborted && event.isError) {
+          if (summary) {
+            summary.abortedToolCallCount += 1;
+            const item = toolSummary(settled.event?.toolName ?? event.toolName);
+            item.calls += 1;
+            item.aborted += 1;
+            item.durationMs += performance.now() - settled.started;
+          }
           emitAborted(settled);
           return;
+        }
+        if (summary) {
+          const item = toolSummary(settled.event?.toolName ?? event.toolName);
+          item.calls += 1;
+          item.durationMs += performance.now() - settled.started;
+          if (event.isError) {
+            summary.failedToolCallCount += 1;
+            item.errors += 1;
+          } else {
+            summary.successfulToolCallCount += 1;
+            item.successes += 1;
+          }
         }
         if (!onEvent) return;
         const { content, details } = event.result as AgentToolResult<unknown>;
@@ -371,7 +536,7 @@ function makeToolObserver(config: ToolObserverConfig) {
           durationMs: performance.now() - settled.started,
         });
       } else if (event.type === 'agent_end') {
-        if (pending) emitAborted(pending);
+        for (const queue of pending.values()) for (const attempt of queue) emitAborted(attempt);
         if (onLifecycleEvent) {
           const activeRun = startRun();
           const status = assistantStatus(
@@ -388,10 +553,30 @@ function makeToolObserver(config: ToolObserverConfig) {
             endedAt: Date.now(),
           });
         }
-        pending = undefined;
+        if (summary) {
+          const activeRun = startRun();
+          const status = assistantStatus(
+            event.messages.findLast((message) => message.role === 'assistant'),
+          );
+          summary.endedAt = Date.now();
+          summary.outcome = runOutcome(signal, status.stopReason, status.errorMessage);
+          summary.stopReason = status.stopReason;
+          summary.errorMessage = status.errorMessage;
+          summary.durationMs = performance.now() - activeRun.started;
+          const finished = summary;
+          try {
+            void Promise.resolve(onRunSummary?.(structuredClone(finished))).catch(() =>
+              log.warn('Agent run summary observer failed'),
+            );
+          } catch {
+            log.warn('Agent run summary observer failed');
+          }
+        }
+        pending.clear();
         step = undefined;
         stepSeq = 0;
         run = undefined;
+        summary = undefined;
       }
     },
   };

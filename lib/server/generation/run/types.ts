@@ -77,6 +77,7 @@ export type GenerationRunAgents =
  * resolves through the owner's capability slots.
  */
 export interface GenerationRunInput {
+  lessonReference?: string;
   requirement: string;
   /** Owner-library uploads (`POST /api/materials`), in order. */
   materialIds: string[];

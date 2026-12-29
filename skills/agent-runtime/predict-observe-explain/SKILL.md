@@ -1,6 +1,6 @@
 ---
 name: predict-observe-explain
-description: "Build an inquiry lesson around a Predict–Observe–Explain (POE) cycle: learners commit to a prediction and its reason before inspecting a phenomenon or data, record observations, then use that evidence to retain, refine, or revise their explanation. Use for POE lessons, prediction–observation comparisons, and bounded phenomenon-based inquiry. Not for merely explaining POE, unguided discovery, or answer-reveal quizzes without observable evidence."
+description: "Build an inquiry lesson around a Predict–Observe–Explain (POE) cycle: learners commit to a prediction and its reason before inspecting a phenomenon or data, record observations, then use that evidence to retain, refine, or revise their explanation. Use for POE lessons, prediction–observation comparisons, and bounded phenomenon-based inquiry. Not for merely explaining POE, unguided discovery, or answer-reveal quizzes without observable evidence. 也用于中文的预测—观察—解释（POE）探究课设计。"
 metadata:
   title: "探究课（预测—观察—解释）"
   version: 0.1.0-experimental

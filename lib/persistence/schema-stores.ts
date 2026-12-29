@@ -23,6 +23,7 @@ import { CHATGPT_PLAN_MIGRATIONS } from './chatgpt-plan';
 import { GENERATION_RUN_MIGRATIONS } from './generation-runs';
 import { LEGACY_CLASSROOM_IMPORT_MIGRATIONS } from './legacy-classroom-imports';
 import { LEGACY_IMPORT_BINDING_MIGRATIONS } from './legacy-import-bindings';
+import { MARKET_INSTALLATION_MIGRATIONS } from './market-installations';
 import { OWNER_MATERIAL_MIGRATIONS } from './owner-materials';
 import { OWNER_MERGE_MIGRATIONS } from './owner-merges';
 import { SANDBOX_ENVIRONMENT_MIGRATIONS } from './sandbox-environments';
@@ -54,4 +55,5 @@ export const APP_SCHEMA_STORES: readonly SchemaMigrationSet[] = [
   PBL_MIGRATIONS,
   RENDER_JOB_MIGRATIONS,
   CHATGPT_PLAN_MIGRATIONS,
+  MARKET_INSTALLATION_MIGRATIONS,
 ];

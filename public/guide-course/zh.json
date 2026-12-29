@@ -1,12 +1,12 @@
 {
   "dslVersion": "0.3.0",
   "stage": {
-    "id": "guide-openmaic-zh",
-    "name": "5 分钟学会用 OpenMAIC",
+    "id": "guide-zhixu-zh",
+    "name": "教师备课实战指南 · 5 分钟上手",
     "agentIds": ["gen-YFEep-7z", "gen-fH0htwCY", "gen-vEcwunhR"],
     "createdAt": 1793880000000,
     "updatedAt": 1793880000000,
-    "description": "给第一次打开 OpenMAIC 的新手（学生和老师）的五分钟入门课：它是做什么的、第一句话怎么写、发送后会发生什么、上课怎么上、想改怎么说、课存在哪。",
+    "description": "从年级和课题开始，体验课件生成、课堂试讲和逐页修改。",
     "generatedAgentConfigs": [
       {
         "id": "gen-YFEep-7z",
@@ -60,8 +60,8 @@
       "id": "scene-p1",
       "type": "slide",
       "order": 1,
-      "title": "OpenMAIC 是什么",
-      "stageId": "guide-openmaic-zh",
+      "title": "把 AI 变成你的备课搭档",
+      "stageId": "guide-zhixu-zh",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p1",
@@ -75,9 +75,9 @@
         {
           "id": "s1_1",
           "type": "speech",
-          "text": "大家好，我是林老师。在 OpenMAIC 里，输入一个想学的主题，几分钟后就有一节完整的课。",
-          "audioId": "/guide-course/zh/audio/s1_1.mp3",
-          "audioUrl": "/guide-course/zh/audio/s1_1.mp3"
+          "text": "老师好，欢迎来到知序教研。今天，我们从一个课题开始，一起备一节可以试讲的互动课。",
+          "audioId": "/guide-course/zh/audio/prepare.mp3",
+          "audioUrl": "/guide-course/zh/audio/prepare.mp3"
         },
         {
           "id": "a1_2",
@@ -88,7 +88,7 @@
         {
           "id": "s1_2",
           "type": "speech",
-          "text": "课里有一页页的课件、讲课的老师、陪你上课的同学，还有练习题和能动手的互动页。",
+          "text": "从一节课出发，知序可以帮你查资料、做课件、讲解题目、设计分层练习，也能搭建交互实验。",
           "audioId": "/guide-course/zh/audio/s1_2.mp3",
           "audioUrl": "/guide-course/zh/audio/s1_2.mp3"
         },
@@ -136,7 +136,7 @@
               "fixedRatio": false,
               "fill": "#EDE9FE",
               "text": {
-                "content": "<p style=\"font-size:15px;color:#6D28D9;font-weight:bold;text-align:center;\">新手入门 · 5 分钟</p>",
+                "content": "<p style=\"font-size:15px;color:#6D28D9;font-weight:bold;text-align:center;\">教师入门 · 5 分钟</p>",
                 "defaultFontName": "Microsoft YaHei",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -151,7 +151,7 @@
               "width": 470,
               "height": 64,
               "rotate": 0,
-              "content": "<p style=\"font-size:40px;color:#1F2340;font-weight:bold;text-align:left;\">OpenMAIC 是什么</p>",
+              "content": "<p style=\"font-size:40px;color:#1F2340;font-weight:bold;text-align:left;\">把 AI 变成你的备课搭档</p>",
               "defaultFontName": "Microsoft YaHei",
               "defaultColor": "#1F2340",
               "lineHeight": 1.4,
@@ -165,7 +165,7 @@
               "width": 480,
               "height": 90,
               "rotate": 0,
-              "content": "<p style=\"font-size:25px;color:#3F4366;text-align:left;\">输入一个主题，几分钟后，<br>得到一节完整的课</p>",
+              "content": "<p style=\"font-size:25px;color:#3F4366;text-align:left;\">从教学意图开始，<br>一起做出能直接使用的课堂材料</p>",
               "defaultFontName": "Microsoft YaHei",
               "defaultColor": "#1F2340",
               "lineHeight": 1.4,
@@ -208,7 +208,7 @@
                 "color": "rgba(76,29,149,0.10)"
               },
               "text": {
-                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">📑 一页页的课件</p>",
+                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">🔎 教材资料与好题</p>",
                 "defaultFontName": "Microsoft YaHei",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -239,7 +239,7 @@
                 "color": "rgba(76,29,149,0.10)"
               },
               "text": {
-                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">👩‍🏫 讲课的 AI 老师</p>",
+                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">📊 学情分析与分层练习</p>",
                 "defaultFontName": "Microsoft YaHei",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -270,7 +270,7 @@
                 "color": "rgba(76,29,149,0.10)"
               },
               "text": {
-                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">🙋 一起上课的 AI 同学</p>",
+                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">🎞️ 科普短片与实验演示</p>",
                 "defaultFontName": "Microsoft YaHei",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -301,7 +301,7 @@
                 "color": "rgba(76,29,149,0.10)"
               },
               "text": {
-                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">✅ 练习题和互动页</p>",
+                "content": "<p style=\"font-size:18px;color:#1F2340;font-weight:bold;text-align:center;\">🖥️ 课堂 PPT 与交互实验</p>",
                 "defaultFontName": "Microsoft YaHei",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -350,7 +350,7 @@
               "height": 288,
               "rotate": 0,
               "fixedRatio": true,
-              "src": "/guide-course/img/cover.webp",
+              "src": "/guide-course/img/teacher-start.svg",
               "clip": {
                 "shape": "roundRect",
                 "range": [
@@ -369,7 +369,7 @@
       "type": "slide",
       "order": 2,
       "title": "第一句话写什么",
-      "stageId": "guide-openmaic-zh",
+      "stageId": "guide-zhixu-zh",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p2",
@@ -396,9 +396,9 @@
         {
           "id": "s2_2",
           "type": "speech",
-          "text": "想学的人可以说「我想搞懂复利，用生活里的例子」；老师可以说「给初二学生做一节 15 分钟的勾股定理课，带一道练习」。",
-          "audioId": "/guide-course/zh/audio/s2_2.mp3",
-          "audioUrl": "/guide-course/zh/audio/s2_2.mp3"
+          "text": "试讲时，可以说，用生活里的例子讲清复利。备课时，可以说，给初二学生做一节十五分钟的勾股定理课，带一道练习。",
+          "audioId": "/guide-course/zh/audio/examples.mp3",
+          "audioUrl": "/guide-course/zh/audio/examples.mp3"
         },
         {
           "id": "a2_3",
@@ -511,7 +511,7 @@
               "width": 500,
               "height": 30,
               "rotate": 0,
-              "content": "<p style=\"font-size:16px;color:#A3A6B8;text-align:left;\">描述你想学的内容……</p>",
+              "content": "<p style=\"font-size:16px;color:#A3A6B8;text-align:left;\">输入年级、课题和教学要求……</p>",
               "defaultFontName": "Microsoft YaHei",
               "defaultColor": "#1F2340",
               "lineHeight": 1.4,
@@ -620,7 +620,7 @@
               "fixedRatio": false,
               "fill": "#D1FAE5",
               "text": {
-                "content": "<p style=\"font-size:16px;color:#047857;font-weight:bold;text-align:left;\">想学的人</p><p style=\"font-size:17px;color:#1F2340;font-weight:bold;text-align:left;\">「我想搞懂复利，用生活里的例子」</p>",
+                "content": "<p style=\"font-size:16px;color:#047857;font-weight:bold;text-align:left;\">试讲</p><p style=\"font-size:17px;color:#1F2340;font-weight:bold;text-align:left;\">「用生活里的例子讲清复利」</p>",
                 "defaultFontName": "Microsoft YaHei",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -640,7 +640,7 @@
               "fixedRatio": false,
               "fill": "#FDE7DC",
               "text": {
-                "content": "<p style=\"font-size:16px;color:#C2410C;font-weight:bold;text-align:left;\">老师</p><p style=\"font-size:19px;color:#1F2340;font-weight:bold;text-align:left;\">「给初二学生做一节 15 分钟的勾股定理课，带一道练习」</p>",
+                "content": "<p style=\"font-size:16px;color:#C2410C;font-weight:bold;text-align:left;\">备课</p><p style=\"font-size:19px;color:#1F2340;font-weight:bold;text-align:left;\">「给初二学生做一节 15 分钟的勾股定理课，带一道练习」</p>",
                 "defaultFontName": "Microsoft YaHei",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -656,7 +656,7 @@
       "type": "slide",
       "order": 3,
       "title": "发送之后会发生什么",
-      "stageId": "guide-openmaic-zh",
+      "stageId": "guide-zhixu-zh",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p3",
@@ -1206,7 +1206,7 @@
       "type": "interactive",
       "order": 4,
       "title": "上课怎么上：试试这些按钮",
-      "stageId": "guide-openmaic-zh",
+      "stageId": "guide-zhixu-zh",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p4",
@@ -1256,7 +1256,7 @@
       "type": "slide",
       "order": 5,
       "title": "想改哪里，直接说",
-      "stageId": "guide-openmaic-zh",
+      "stageId": "guide-zhixu-zh",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p5",
@@ -1596,7 +1596,7 @@
       "type": "slide",
       "order": 6,
       "title": "你的课放在哪",
-      "stageId": "guide-openmaic-zh",
+      "stageId": "guide-zhixu-zh",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p6",
@@ -2052,7 +2052,7 @@
           }
         ]
       },
-      "stageId": "guide-openmaic-zh",
+      "stageId": "guide-zhixu-zh",
       "createdAt": 1793880000000,
       "outlineId": "p7",
       "updatedAt": 1793880000000
@@ -2060,7 +2060,7 @@
   ],
   "outline": {
     "outlines": [],
-    "requirement": "5 分钟学会用 OpenMAIC",
+    "requirement": "知序教研 · 五分钟备课入门",
     "generationComplete": true
   }
 }

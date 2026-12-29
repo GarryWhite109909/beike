@@ -159,6 +159,12 @@ export interface SkillPreload {
   injected: LoadedSkill[];
   /** Skills the user named that a cap pushed out; named in `text` instead. */
   deferred: LoadedSkill[];
+  /**
+   * Skills in `injected` that the turn's INTENT required rather than the user
+   * naming them. Never part of `requested`, which answers a different question
+   * ("what did the user choose").
+   */
+  intent: LoadedSkill[];
 }
 
 const EMPTY_USAGE = {
@@ -200,6 +206,26 @@ function deferredNote(deferred: readonly LoadedSkill[], injectedCount: number): 
 }
 
 /**
+ * The note that carries an INTENT skill a cap pushed out.
+ *
+ * It cannot reuse `deferredNote`: that one says the user NAMED the skill, which is
+ * exactly what an inferred skill is not. The model still has to be told where the
+ * workflow lives, or a 3D page gets built without its contract.
+ */
+function intentNote(deferred: readonly LoadedSkill[], injectedCount: number): string {
+  const list = deferred.map((skill) => `\`/${skill.name}\` (${skill.filePath})`).join(', ');
+  const why =
+    injectedCount > 0
+      ? `this turn already preloaded ${injectedCount} skill(s)`
+      : 'their instructions could not be loaded here';
+  return [
+    `[This turn's request needs these workflow skills, whose instructions were NOT preloaded because`,
+    `${why}: ${list}.`,
+    `Read them with the \`read\` tool before completing the task.]`,
+  ].join(' ');
+}
+
+/**
  * Turn the skills of one outgoing turn into reads that already happened.
  *
  * TWO SOURCES, ONE PATH. `text` supplies the `/handle`s the user typed; `forced`
@@ -223,6 +249,8 @@ function deferredNote(deferred: readonly LoadedSkill[], injectedCount: number): 
  */
 export async function buildSkillPreload(input: {
   text: string;
+  /** User input before the runner appended material and classroom metadata. */
+  instruction?: string;
   skills: readonly LoadedSkill[];
   transcript: readonly AgentMessage[];
   /**
@@ -231,6 +259,13 @@ export async function buildSkillPreload(input: {
    * has.
    */
   forced?: readonly LoadedSkill[];
+  /**
+   * Skills this turn's INTENT requires — inferred from what the user asked for
+   * (`intentSkillsForText`), not typed by them. They queue behind every skill the
+   * user actually named, so a cap can push an inferred skill out but never an
+   * explicit handle, and they stay out of `requested`.
+   */
+  intent?: readonly LoadedSkill[];
   /** Stamped onto the synthesized assistant frames; the run's own driver model. */
   model: { api: string; provider: string; id: string };
   maxCount?: number;
@@ -246,16 +281,29 @@ export async function buildSkillPreload(input: {
     requested: [],
     injected: [],
     deferred: [],
+    intent: [],
   };
   if (input.skills.length === 0) return empty;
   const requested: LoadedSkill[] = [];
   const seen = new Set<string>();
-  for (const skill of [...(input.forced ?? []), ...skillsNamedInText(input.text, input.skills)]) {
+  for (const skill of [
+    ...(input.forced ?? []),
+    ...skillsNamedInText(input.instruction ?? input.text, input.skills),
+  ]) {
     if (seen.has(skill.id)) continue;
     seen.add(skill.id);
     requested.push(skill);
   }
-  if (requested.length === 0) return empty;
+  // Intent skills are INFERRED, so they queue behind everything the user actually
+  // chose and never enter `requested`: the caps below spend in this order, and
+  // the outline-constraint pointer reads `requested` as the user's own choice.
+  const intent: LoadedSkill[] = [];
+  for (const skill of input.intent ?? []) {
+    if (seen.has(skill.id)) continue;
+    seen.add(skill.id);
+    intent.push(skill);
+  }
+  if (requested.length === 0 && intent.length === 0) return empty;
   // From here on every exit reports what the turn NAMED, even when nothing had to
   // be pasted in: a skill already loaded earlier is still the user's choice, and
   // dropping it here is how the constraint pointer used to get stolen by a
@@ -268,12 +316,13 @@ export async function buildSkillPreload(input: {
   const newToolCallId = input.newToolCallId ?? defaultToolCallId;
   const now = input.now ?? Date.now;
 
-  // Read every named skill's CURRENT content once, before deciding anything.
-  // Coverage is a claim about the file as it is now, not about the numbers a past
-  // read happened to report (`readProvesCoverage`), so the dedupe needs the same
-  // bytes the injection would use — and reading them once serves both.
+  // Read every named and inferred skill's CURRENT content once, before deciding
+  // anything. Coverage is a claim about the file as it is now, not about the
+  // numbers a past read happened to report (`readProvesCoverage`), so the dedupe
+  // needs the same bytes the injection would use — and reading them once serves
+  // both.
   const sources = new Map<string, { text: string } | { error: unknown }>();
-  for (const skill of requested) {
+  for (const skill of [...requested, ...intent]) {
     try {
       sources.set(skill.id, { text: await readFile(skill) });
     } catch (error) {
@@ -281,24 +330,28 @@ export async function buildSkillPreload(input: {
     }
   }
   const records = skillReadRecordsInTranscript(input.transcript, input.skills);
-  const candidates = requested.filter((skill) => {
+  const notAlreadyLoaded = (skill: LoadedSkill): boolean => {
     const source = sources.get(skill.id);
     // Unreadable: cannot prove coverage, so it stays a candidate and fails
     // visibly in the loop below rather than being silently treated as loaded.
     if (!source || 'error' in source) return true;
     const currentHash = skillSourceHash(source.text);
     return !(records.get(skill.id) ?? []).some((record) => readProvesCoverage(record, currentHash));
-  });
+  };
+  const candidates = [...requested.filter(notAlreadyLoaded), ...intent.filter(notAlreadyLoaded)];
   if (candidates.length === 0) return named;
 
   const messages: AgentMessage[] = [];
   const injected: LoadedSkill[] = [];
   const deferred: LoadedSkill[] = [];
+  const intentIds = new Set(intent.map((skill) => skill.id));
+  const intentDeferred: LoadedSkill[] = [];
+  const injectedIntent: LoadedSkill[] = [];
   let spent = 0;
 
   for (const skill of candidates) {
     if (injected.length >= maxCount) {
-      deferred.push(skill);
+      (intentIds.has(skill.id) ? intentDeferred : deferred).push(skill);
       continue;
     }
     const source = sources.get(skill.id);
@@ -309,7 +362,7 @@ export async function buildSkillPreload(input: {
         skill,
         `unreadable: ${String(source && 'error' in source ? source.error : 'missing')}`,
       );
-      deferred.push(skill);
+      (intentIds.has(skill.id) ? intentDeferred : deferred).push(skill);
       continue;
     }
     const body = source.text;
@@ -335,7 +388,7 @@ export async function buildSkillPreload(input: {
     // The first admission ignores the budget on purpose (see SKILL_PRELOAD_MAX_BYTES).
     if (injected.length > 0 && spent + bytes > maxBytes) {
       input.onSkipped?.(skill, `over the ${maxBytes}-byte preload budget`);
-      deferred.push(skill);
+      (intentIds.has(skill.id) ? intentDeferred : deferred).push(skill);
       continue;
     }
     spent += bytes;
@@ -376,25 +429,26 @@ export async function buildSkillPreload(input: {
       timestamp,
     } as ToolResultMessage as AgentMessage);
     injected.push(skill);
+    if (intentIds.has(skill.id)) injectedIntent.push(skill);
   }
+
+  const notes: string[] = [];
+  if (deferred.length) notes.push(deferredNote(deferred, injected.length));
+  if (intentDeferred.length) notes.push(intentNote(intentDeferred, injected.length));
+  const text = notes.length ? `${input.text}\n\n${notes.join('\n\n')}` : input.text;
 
   if (injected.length === 0) {
     // Nothing loadable. Still name what was asked for — a silent no-op is the
     // behaviour this file replaces.
-    return {
-      ...named,
-      text: deferred.length ? `${input.text}\n\n${deferredNote(deferred, 0)}` : input.text,
-      deferred,
-    };
+    return { ...named, text, deferred, intent: [] };
   }
   return {
-    text: deferred.length
-      ? `${input.text}\n\n${deferredNote(deferred, injected.length)}`
-      : input.text,
+    text,
     messages,
     requested,
     injected,
     deferred,
+    intent: injectedIntent,
   };
 }
 
@@ -428,12 +482,13 @@ export function preloadUserMessage(text: string, now: () => number = Date.now): 
  * `slide-dsl`, which has none, so the constraints the user ALSO asked for would be
  * silently skipped while the guardrail looked like it ran. The last CONSTRAINED
  * skill keeps the check pointed at something checkable; with none, the last named
- * skill stands so the pointer still follows the user's most recent choice.
+ * primary skill stands. Supplemental reads leave the pointer alone.
  *
  * The constraint file is checked against the PERSISTED stage and does not depend on
  * the model having read the body, so a named skill the caps deferred is still a
  * legitimate target.
  */
 export function preloadConstraintTarget(named: readonly LoadedSkill[]): LoadedSkill | undefined {
-  return named.findLast((skill) => skill.constraints !== null) ?? named.at(-1);
+  const primary = named.filter((skill) => !skill.supplemental);
+  return primary.findLast((skill) => skill.constraints !== null) ?? primary.at(-1);
 }

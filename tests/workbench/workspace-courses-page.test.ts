@@ -132,7 +132,7 @@ async function renderPage(
   await act(async () => render(lists));
   /** Render again with the lists in a later state, as a load landing does. */
   const rerender = (overrides: ListOverrides) => act(async () => render(overrides));
-  return { onDeleteCourse, reload, createFolder, moveCourse, rerender };
+  return { onOpenCourse, onDeleteCourse, reload, createFolder, moveCourse, rerender };
 }
 
 async function openMenu(testId: string) {
@@ -146,8 +146,8 @@ async function openMenu(testId: string) {
   });
 }
 
-async function typeInto(input: HTMLInputElement, value: string) {
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+async function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!;
   await act(async () => {
     setter.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -159,6 +159,99 @@ async function pressKey(input: HTMLInputElement, key: string) {
     input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   });
 }
+
+describe('parallel-class adaptation', () => {
+  async function openAdaptation() {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({
+        name: 'Fractions',
+        revision: 'revision-1',
+        pages: [
+          { id: 'p1', title: '第一节', excerpt: '比较分数' },
+          { id: 'p2', title: '第二节', excerpt: '同分母加法' },
+        ],
+      }),
+    );
+    onTestFinished(() => {
+      fetchMock.mockRestore();
+    });
+    const page = await renderPage();
+    await openMenu('workspace-courses-more-c1');
+    await act(async () => byTestId('workspace-courses-adapt-c1')!.click());
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const button = (name: string) =>
+      [...dialog.querySelectorAll('button')].find((b) => b.textContent.includes(name))!;
+    return { ...page, fetchMock, dialog, button };
+  }
+
+  it('allows a manual check after an AI failure and opens only the new course', async () => {
+    const { fetchMock, dialog, button, onOpenCourse, reload } = await openAdaptation();
+    expect(dialog.textContent).toContain('比较分数');
+    const [note, question, analysis] = dialog.querySelectorAll('textarea');
+    const save = button('另存并打开新课');
+    expect(save.disabled).toBe(true);
+    await typeInto(note, '初次尝试');
+    fetchMock.mockResolvedValueOnce(Response.json({ error: '请重试或手写' }, { status: 502 }));
+    await act(async () => button('用 AI 拟题').click());
+    expect(dialog.textContent).toContain('请重试或手写');
+    await typeInto(question, '哪个分数最大？');
+    for (const [i, option] of [
+      ...dialog.querySelectorAll<HTMLInputElement>('input[aria-label^="选项"]'),
+    ].entries()) {
+      await typeInto(option, ['1/2', '1/3', '1/4'][i]);
+    }
+    await typeInto(analysis, '分子相同且均为正数，分母越小分数越大。');
+    await act(async () => dialog.querySelector<HTMLInputElement>('input[type=radio]')!.click());
+    expect(save.disabled).toBe(false);
+    fetchMock.mockResolvedValueOnce(Response.json({ id: 'new-course' }, { status: 201 }));
+    await act(async () => save.click());
+    const body = JSON.parse(String(fetchMock.mock.calls.at(-1)![1]!.body));
+    expect(body).toMatchObject({
+      action: 'create',
+      sceneId: 'p1',
+      revision: 'revision-1',
+      check: { answer: 'A' },
+    });
+    expect(body).not.toHaveProperty('note');
+    expect(reload).toHaveBeenCalledOnce();
+    expect(onOpenCourse).toHaveBeenCalledWith('new-course');
+  });
+
+  it('keeps a suggestion out of other pages and cancels without saving', async () => {
+    const { fetchMock, dialog, button, onOpenCourse } = await openAdaptation();
+    const [note, question] = dialog.querySelectorAll('textarea');
+    await typeInto(note, '混淆分子分母');
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        check: {
+          question: '比较大小',
+          options: ['甲', '乙', '相等'],
+          answer: 'B',
+          analysis: '理由',
+        },
+      }),
+    );
+    await act(async () => button('用 AI 拟题').click());
+    expect(question.value).toBe('比较大小');
+    const select = dialog.querySelector('select')!;
+    await act(async () => {
+      select.value = '1';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(question.value).toBe('');
+    expect(note.value).toBe('');
+    expect(dialog.textContent).toContain('同分母加法');
+    await act(async () => {
+      select.value = '0';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(question.value).toBe('比较大小');
+    expect(note.value).toBe('混淆分子分母');
+    await act(async () => button('取消').click());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onOpenCourse).not.toHaveBeenCalled();
+  });
+});
 
 describe('folders as cards', () => {
   const gridIds = () =>

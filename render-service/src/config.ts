@@ -105,6 +105,17 @@ export const config = {
   previewMaxInFlight: intEnv('RENDER_PREVIEW_MAX_IN_FLIGHT', 8),
   /** Per-owner concurrent preview cap; 0 disables the per-owner check. */
   previewMaxPerUser: intEnvAllowZero('RENDER_PREVIEW_MAX_PER_USER', 2),
+  /** Independent wall-clock deadline for one interactive acceptance run. */
+  verifyDeadlineMs: intEnv('RENDER_VERIFY_TIMEOUT_MS', 45 * 1000),
+  /** Maximum wait for a shared preview execution slot during an acceptance run. */
+  interactiveVerifyWaitMs: intEnv('RENDER_VERIFY_WAIT_MS', 4_000),
+  /** Software WebGL for previews and acceptance runs; RENDER_PREVIEW_WEBGL=off disables it. */
+  previewWebgl: process.env.RENDER_PREVIEW_WEBGL?.trim().toLowerCase() !== 'off',
+  /** Extra Chromium flags for previews and acceptance runs (comma separated). */
+  previewChromiumArgs:
+    process.env.RENDER_PREVIEW_CHROMIUM_ARGS?.split(',')
+      .map((value) => value.trim())
+      .filter(Boolean) ?? [],
   /** Max JSON request size for a synchronous preview (bytes). */
   previewMaxJsonBytes: intEnv('RENDER_PREVIEW_MAX_JSON_BYTES', 32 * MB),
   /** Root dir for unzipped projects and rendered outputs. */

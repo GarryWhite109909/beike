@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>渡口档案室</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #efece2;
+        color: #203d37;
+        font:
+          16px/1.65 'Microsoft YaHei',
+          sans-serif;
+      }
+      main {
+        width: min(1080px, 92%);
+        margin: auto;
+        padding: 24px 0;
+      }
+      header,
+      .line,
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        border-bottom: 1px solid #bdbdb1;
+        padding-bottom: 14px;
+      }
+      header strong {
+        letter-spacing: 0.14em;
+      }
+      small {
+        font-size: 14px;
+        color: #57685c;
+      }
+      h1,
+      h2,
+      .page {
+        font-family: 'STSong', 'SimSun', serif;
+      }
+      h1 {
+        font-size: clamp(26px, 3.2vw, 40px);
+        line-height: 1.35;
+        margin: 10px 0 22px;
+      }
+      h2 {
+        margin: 18px 0 10px;
+        font-size: 24px;
+      }
+      button,
+      label {
+        cursor: pointer;
+        font: inherit;
+        color: inherit;
+        border-radius: 8px;
+        min-height: 44px;
+      }
+      button {
+        background: transparent;
+        border: 1px solid #a5afa1;
+        padding: 8px 16px;
+      }
+      button:hover,
+      label:hover {
+        border-color: #19745f;
+        background: #e0ebe5;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #d48332;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 1.32fr 1fr;
+        gap: 24px;
+      }
+      nav {
+        gap: 6px;
+        justify-content: start;
+      }
+      nav button {
+        flex: auto;
+        border-radius: 8px 8px 0 0;
+        background: #e0dccd;
+        border: 0;
+        border-bottom: 3px solid transparent;
+        padding: 10px 6px;
+      }
+      nav button[aria-pressed='true'] {
+        background: #fffdf5;
+        border-color: #ac4b30;
+        font-weight: bold;
+      }
+      .page {
+        background: #fffdf5;
+        box-shadow: 0 5px 13px #5946170a;
+        padding: 26px 32px;
+        border-radius: 0 0 12px 12px;
+        font-size: 19px;
+        min-height: 302px;
+      }
+      .page p {
+        line-height: 1.9;
+        margin: 10px 0;
+      }
+      .page .line {
+        border-bottom: 1px dashed #c0b19b;
+        padding-bottom: 12px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 17px;
+        text-align: center;
+      }
+      th,
+      td {
+        border: 1px solid #c7c9bb;
+        padding: 6px;
+      }
+      th {
+        background: #f2efe3;
+      }
+      #stamp {
+        border: 2px solid #af482c;
+        color: #af482c;
+        padding: 2px 8px;
+        transform: rotate(-4deg);
+        font-weight: bold;
+        font-size: 15px;
+      }
+      aside {
+        background: #fcfcf7;
+        padding: 20px 24px;
+        border-radius: 12px;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        border: 1px solid #d3dcd4;
+        margin: 9px 0;
+      }
+      input {
+        accent-color: #165a4c;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        flex: none;
+      }
+      label:has(:checked) {
+        background: #e2f1e7;
+        border-color: #24725c;
+      }
+      #evidence {
+        margin: 14px 0 0;
+        border: 1px dashed #788b7a;
+      }
+      #go {
+        background: #194e44;
+        color: white;
+        width: 100%;
+        margin-top: 6px;
+      }
+      #go:hover {
+        background: #246958;
+      }
+      #feedback {
+        font-size: 15px;
+        margin: 12px 0 0;
+        color: #8e402b;
+      }
+      #feedback.ok {
+        color: #166a54;
+      }
+      .round {
+        color: #a34729;
+        font-weight: bold;
+        font-size: 14px;
+        letter-spacing: 0.1em;
+        margin-top: 20px;
+      }
+      #picked {
+        font-size: 15px;
+        display: block;
+        margin-bottom: 14px;
+      }
+      footer {
+        font-size: 14px;
+        color: #59695e;
+        margin-top: 16px;
+      }
+      svg {
+        display: block;
+        width: 94px;
+        flex: none;
+      }
+      @media (max-width: 760px) {
+        article {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+        main {
+          padding: 12px 0;
+        }
+        aside,
+        .page {
+          padding: 16px;
+        }
+        .page {
+          min-height: 0;
+          font-size: 17px;
+        }
+        nav button,
+        th,
+        td {
+          font-size: 14px;
+        }
+        header small {
+          display: block;
+        }
+        header strong {
+          font-size: 15px;
+        }
+        header button {
+          padding: 7px 10px;
+        }
+        svg {
+          display: none;
+        }
+        h1 {
+          margin: 6px 0 14px;
+        }
+        .round {
+          margin-top: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <strong>知序　/　渡口档案室</strong>　<small>教学模拟 · 地名和档案均为虚构</small>
+        </div>
+        <svg viewBox="0 0 120 46" aria-hidden="true" fill="none" stroke="#31594e" stroke-width="2">
+          <path
+            d="M2 15H118M5 31Q28 0 51 31M51 31Q82 0 115 31M7 10H113M12 10V15M36 10V15M60 10V15M84 10V15M108 10V15M0 36Q10 32 20 36T40 36T60 36T80 36T100 36T120 36M18 42H49M68 42H98"
+          />
+          <path d="M63 28H94L87 34H70Z" fill="#ac4b30" stroke="none" /></svg
+        ><button id="reset">重新开始</button>
+      </header>
+      <div class="round" id="step"></div>
+      <h1 id="question" tabindex="-1"></h1>
+      <article>
+        <section>
+          <nav aria-label="查阅材料">
+            <button data-i="0">甲　公告</button><button data-i="1">乙　账簿</button
+            ><button data-i="2">丙　口述</button>
+          </nav>
+          <div class="page">
+            <div class="line"><small id="date"></small><span id="stamp"></span></div>
+            <div id="doc"></div>
+          </div>
+          <label id="evidence"><input type="checkbox" id="use" /><span id="tag"></span></label>
+        </section>
+        <aside>
+          <b>你的判断</b><small id="picked"></small>
+          <div id="options"></div>
+          <button id="go">核对证据与结论</button>
+          <div id="feedback" role="status"></div>
+        </aside>
+      </article>
+      <footer>
+        课堂讨论　·　公告、实际记录和个人记忆各自能回答什么问题？试着说出一句有材料支持、范围恰当的结论。
+      </footer>
+    </main>
+    <script>
+      const docs = [
+        [
+          '1996 年 5 月 28 日',
+          '镇公所',
+          '<h2>青溪桥通车公告</h2><p>青溪桥将于六月一日早八时开放通行。原经老渡口过河的客车，届时一律改走新桥。</p><p>行人渡船班次调整，另行通知。</p>',
+        ],
+        [
+          '1996 年 6 月 · 存页',
+          '老渡口',
+          '<h2>行人渡船实航登记</h2><table><thead><tr><th>日期</th><th>实开班次</th><th>乘客人次</th></tr></thead><tbody><tr><td>6 月 2 日</td><td>6</td><td>81</td></tr><tr><td>6 月 3 日</td><td>4</td><td>55</td></tr><tr><td>6 月 4 日</td><td>5</td><td>73</td></tr></tbody></table><small>仅存这三天的记录，其余页面缺失。</small>',
+        ],
+        [
+          '2016 年 4 月 12 日',
+          '居民访谈',
+          '<h2>杂货铺主人的回忆</h2><p>“六月一号那天我亲眼看着第一辆客车过了新桥。打那以后，我家进货都走桥，慢慢就没再去过老渡口了。”</p><p>“船是哪天停的？这我可记不清。”</p>',
+        ],
+      ];
+      const rounds = [
+        [
+          '已知新桥 6 月 1 日通车，老渡口当天起就停航了吗？',
+          [
+            '是，客车改道意味着渡船停航',
+            '没有，通车后仍有行人渡船实航',
+            '材料不足，无法判断通车后是否开过船',
+          ],
+        ],
+        [
+          '把时间拉长，老渡口整个六月都每天开船吗？',
+          [
+            '是，账簿记下了连续三天的航班',
+            '没有，居民后来都改走新桥了',
+            '无法判断，三天记录不能覆盖全月',
+          ],
+        ],
+      ];
+      const el = (id) => document.getElementById(id),
+        letters = '甲乙丙',
+        marked = new Set(),
+        nav = [...document.querySelectorAll('nav button')];
+      let round = 0,
+        index = 0,
+        passed = false;
+      function clear() {
+        passed = false;
+        el('go').textContent = '核对证据与结论';
+        el('feedback').textContent = '';
+        el('feedback').className = '';
+      }
+      function show(i) {
+        index = i;
+        nav.forEach((b, j) => {
+          b.setAttribute('aria-pressed', j === i);
+          b.textContent =
+            letters[j] + '　' + ['公告', '账簿', '口述'][j] + (marked.has(j) ? ' ✓' : '');
+        });
+        el('date').textContent = docs[i][0];
+        el('stamp').textContent = docs[i][1];
+        el('doc').innerHTML = docs[i][2];
+        el('tag').textContent = '引用材料' + letters[i] + '作为证据';
+        el('use').checked = marked.has(i);
+        el('picked').textContent = marked.size
+          ? '已引用材料 ' +
+            [...marked]
+              .sort()
+              .map((j) => letters[j])
+              .join('、')
+          : '请先勾选你要引用的材料，可多选。';
+      }
+      function start(r) {
+        round = r;
+        clear();
+        marked.clear();
+        el('step').textContent = r ? '02 / 02　检验结论的范围' : '01 / 02　寻找反例';
+        el('question').textContent = rounds[r][0];
+        el('options').innerHTML = rounds[r][1]
+          .map(
+            (v, j) =>
+              '<label><input type="radio" name="choice" value="' + j + '">' + v + '</label>',
+          )
+          .join('');
+        show(0);
+      }
+      nav.forEach((b, i) => (b.onclick = () => show(i)));
+      el('use').onchange = () => {
+        if (el('use').checked) marked.add(index);
+        else marked.delete(index);
+        clear();
+        show(index);
+      };
+      el('options').onchange = clear;
+      el('reset').onclick = () => start(0);
+      el('go').onclick = () => {
+        if (passed) {
+          start(1 - round);
+          el('question').focus();
+          return;
+        }
+        const a = document.querySelector('input:checked[name=choice]')?.value,
+          f = el('feedback');
+        if (!marked.size || a === undefined) {
+          f.textContent = '请引用至少一份材料，再选出你的判断。';
+          return;
+        }
+        if (!marked.has(1)) {
+          f.textContent = marked.has(0)
+            ? '甲只规定客车改道，行人渡船另行通知。哪份材料能直接反映实航情况？'
+            : '丙只说自己家不再坐船。还能找到直接记录渡口运营的材料吗？';
+          return;
+        }
+        if (+a !== round + 1) {
+          f.textContent = round
+            ? a === '0'
+              ? '看看账簿缺了哪些日期。能排除其中某天停航的可能吗？'
+              : '一家人的选择能代表所有居民吗？哪条记录明确写着当天停航？'
+            : a === '0'
+              ? '客车和行人走的是同一种交通方式吗？再读乙的标题。'
+              : '要推翻“从此停航”，至少需要几天的反例？再看看 6 月 2 日。';
+          return;
+        }
+        passed = true;
+        f.className = 'ok';
+        f.textContent = round
+          ? '判断有据。乙只覆盖三天，无法证明全月每天都开船，也不能断定有停航日。要核实还需其余日期的实航记录。'
+          : '判断有据。乙记载 6 月 2 日开了 6 班，单这一天就足以推翻“从此停航”。我们仍不知道 6 月 1 日当天开了几班。';
+        el('go').textContent = round ? '再做一次' : '换个时间范围 →';
+      };
+      start(0);
+    </script>
+  </body>
+</html>

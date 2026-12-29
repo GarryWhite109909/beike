@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import {
-  DEPRECATED_PROVIDER_HEADERS,
-  PROVIDER_MIGRATION_URL,
-} from '@/lib/config/provider-migration';
+import { DEPRECATED_PROVIDER_HEADERS } from '@/lib/config/provider-migration';
 
 import { isAgentRuntimeConfigured, isWorkbenchEnabled } from '@/lib/config/feature-flags';
 import { verifyAccessTokenEdge } from '@/lib/server/access-token-edge';
@@ -61,7 +58,7 @@ export async function middleware(request: NextRequest) {
           {
             success: false,
             errorCode: 'INVALID_REQUEST',
-            error: `Remove deprecated provider headers: ${deprecated.join(', ')}. Configure providers and slots in OpenMAIC instead. Migration: ${PROVIDER_MIGRATION_URL}`,
+            error: `Remove deprecated provider headers: ${deprecated.join(', ')}. Configure providers and slots in the deployment configuration instead.`,
           },
           { status: 400 },
         );

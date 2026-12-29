@@ -29,6 +29,7 @@ import {
   estimateFullContextTokens,
   MAX_SUMMARY_CHUNK_CALLS,
   resolveCompactionKeepRecentTokens,
+  resolveCompactionSettings,
   resolveCompactionTargetTokens,
 } from '@/lib/agent/runtime/compaction-runtime';
 import { createAgentCompactionRuntime } from '@/lib/server/agent-runtime/compaction';
@@ -984,6 +985,20 @@ describe('window-scaled compaction thresholds', () => {
     expect(671_487 + wireMaxOutputTokens).toBeGreaterThan(contextWindow);
   });
 
+  it('scales reserve and retained tail for 1M-class windows while keeping 128k defaults', () => {
+    const small = resolveCompactionSettings(128_000);
+    expect(small.reserveTokens).toBe(16_384);
+    expect(small.keepRecentTokens).toBe(20_000);
+    const large = resolveCompactionSettings(1_048_576);
+    expect(large.reserveTokens).toBe(Math.floor(1_048_576 * 0.08));
+    expect(large.keepRecentTokens).toBe(Math.floor(1_048_576 * 0.125));
+    expect(large.keepRecentTokens).toBeLessThanOrEqual(250_000);
+    // Explicit overrides still clamp to the window-fraction caps.
+    expect(resolveCompactionSettings(1_048_576, { reserveTokens: 400_000 }).reserveTokens).toBe(
+      Math.floor(1_048_576 * 0.25),
+    );
+  });
+
   it('never makes the safety target non-positive or larger than a tiny context window', () => {
     expect(resolveCompactionTargetTokens(2_000, 500, 2_000)).toBe(2_000);
     expect(resolveCompactionTargetTokens(32_768, 4_096, 98_304)).toBe(4_096);
@@ -997,22 +1012,19 @@ describe('window-scaled compaction thresholds', () => {
         .map((model) => {
           const contextWindow = model.contextWindow!;
           const outputTokens = model.outputWindow ?? 8_192;
+          const settings = resolveCompactionSettings(contextWindow);
           const targetTokens = resolveCompactionTargetTokens(
             contextWindow,
-            DEFAULT_COMPACTION_SETTINGS.reserveTokens,
+            settings.reserveTokens,
             outputTokens,
-          );
-          const keepRecentTokens = Math.min(
-            DEFAULT_COMPACTION_SETTINGS.keepRecentTokens,
-            Math.floor(contextWindow / 2),
           );
           return {
             id: `${provider.id}:${model.id}`,
             unsalvageable: outputTokens >= contextWindow,
             targetTokens,
-            keepRecentTokens,
+            keepRecentTokens: settings.keepRecentTokens,
             clampedKeepRecentTokens: resolveCompactionKeepRecentTokens(
-              keepRecentTokens,
+              settings.keepRecentTokens,
               targetTokens,
               0,
             ),
@@ -1050,10 +1062,7 @@ describe('window-scaled compaction thresholds', () => {
         reserveTokens,
         outputTokens,
       );
-      const keepRecentTokens = Math.min(
-        DEFAULT_COMPACTION_SETTINGS.keepRecentTokens,
-        Math.floor(contextWindow / 2),
-      );
+      const keepRecentTokens = resolveCompactionSettings(contextWindow).keepRecentTokens;
       return {
         id,
         targetTokens,
@@ -1081,20 +1090,20 @@ describe('window-scaled compaction thresholds', () => {
     expect(routePins).toContainEqual({
       id: 'pin:32k/16k',
       targetTokens: 16_384,
-      keepRecentTokens: 16_384,
-      clampedKeepRecentTokens: 12_288,
+      keepRecentTokens: 8_192,
+      clampedKeepRecentTokens: 8_192,
     });
     expect(routePins).toContainEqual({
       id: 'pin:near-total-output',
       targetTokens: 1,
-      keepRecentTokens: 2_500,
+      keepRecentTokens: 2_048,
       clampedKeepRecentTokens: 0,
     });
     expect(routePins).toContainEqual({
       id: 'pin:1m-large-output',
       targetTokens: 655_360,
-      keepRecentTokens: 20_000,
-      clampedKeepRecentTokens: 20_000,
+      keepRecentTokens: 131_072,
+      clampedKeepRecentTokens: 131_072,
     });
     expect(rows.filter(({ unsalvageable }) => unsalvageable).map(({ id }) => id)).toEqual([
       'grok:grok-4.6',

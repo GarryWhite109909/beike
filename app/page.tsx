@@ -17,9 +17,12 @@
  * The workspace keeps its own URLs: once something is open the shell mirrors
  * it to `/workspace?…`, so existing deep links and their query keep working.
  */
-import { EducatorHome } from '@/components/educator/EducatorHome';
+import { WorkspaceEntry } from '@/components/workbench/WorkspaceEntry';
+import { ClassicHomePage } from './classic-home';
+import { MATERIAL_DOCUMENT_UPLOAD_LIMIT } from '@/lib/server/materials/upload-limits';
 import { isWorkbenchEntryEnabled } from '@/lib/workbench/entry-gate';
 
 export default function Page() {
-  return <EducatorHome workbenchEnabled={isWorkbenchEntryEnabled()} />;
+  if (isWorkbenchEntryEnabled()) return <WorkspaceEntry />;
+  return <ClassicHomePage maxDocumentBytes={MATERIAL_DOCUMENT_UPLOAD_LIMIT} />;
 }

@@ -95,9 +95,14 @@ export function loadPrompt(
   }
   userPromptTemplate = processSnippets(userPromptTemplate, promptsDir);
 
-  systemPrompt = systemPrompt
-    .replaceAll('{{threeModuleUrl}}', interactiveLibraryUrl('three'))
-    .replaceAll('{{threeAddonsUrl}}', interactiveLibraryUrl('three', 'examples/jsm/'));
+  // Both halves of the prompt name the hosted library, so both must resolve; a
+  // literal {{threeModuleUrl}} reaching the model is a page that cannot load.
+  const withLibraryUrls = (text: string): string =>
+    text
+      .replaceAll('{{threeModuleUrl}}', interactiveLibraryUrl('three'))
+      .replaceAll('{{threeAddonsUrl}}', interactiveLibraryUrl('three', 'examples/jsm/'));
+  systemPrompt = withLibraryUrls(systemPrompt);
+  userPromptTemplate = withLibraryUrls(userPromptTemplate);
 
   return {
     id: promptId,

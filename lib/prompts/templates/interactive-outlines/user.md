@@ -39,7 +39,7 @@ Infer the course language directive by applying the decision rules from the syst
 
 ## Distribution Target
 
-- **70% interactive scenes** (widgets: simulation, diagram, code, game)
+- **70% interactive scenes** (widgets: simulation, diagram, code, game, visualization3d)
 - **30% slide scenes** (introductions, summaries, transitions)
 
 ## Widget Type Constraints (MANDATORY)
@@ -49,11 +49,12 @@ Infer the course language directive by applying the decision rules from the syst
 | simulation | **Minimum 2 scenes** |
 | game | **Minimum 1 scene** |
 | diagram | **Maximum 1 scene** |
+| visualization3d | **Maximum 2 scenes** — only for 实验装置/仪器/可拆解结构/三维建模 |
 
 ## CRITICAL: Required Fields for Interactive Scenes
 
 Every interactive scene MUST include:
-- `widgetType`: One of "simulation", "diagram", "code", or "game"
+- `widgetType`: One of "simulation", "diagram", "code", "game", or "visualization3d"
 - `widgetOutline`: Object with widget-specific configuration
 
 Interactive scenes without these fields are INVALID.
@@ -68,6 +69,9 @@ Choose widgets based on the content:
 | Systems, processes, hierarchies | diagram |
 | Programming, algorithms | code |
 | Practice, challenge, application | game (action preferred) |
+| 实验装置 / 仪器 / 可拆解结构 / 三维建模 | visualization3d + `visualizationType`: "apparatus" |
+
+**Routing rule (IMPORTANT):** when the request is about a *physical device* — 打点计时器、电动机、离心泵、滑轮组、电路板、光学平台、人体器官模型 — use `visualization3d` with `visualizationType: "apparatus"`, not `simulation`. A simulation plots one quantity against a slider; an apparatus page is a named, explodable 3D instrument the teacher can take apart in class. "帮我做一个……实验装置的 3D 建模" is always `visualization3d` + `apparatus`.
 
 ## Widget Design Principles (IMPORTANT)
 
@@ -81,6 +85,11 @@ Choose widgets based on the content:
 - HIGH CONTRAST colors
 - Add ICONS to nodes
 - Color-code node types
+
+### 3D Apparatus Widget
+- Name every part in the outline: `parts` is a list of `{ "id": "coil", "name": "线圈", "role": "通电后产生磁场" }` (at least 3 removable parts, real instrument part names, stable ASCII ids).
+- Say what the finished device does in `demo` (e.g. "通电后衔铁振动敲击铃碗") and which knobs exist in `controls` (name, range, unit, default).
+- The page must support 拆解 (0..1), 选中零件、双击聚焦、拖动零件、复位 and a runnable demo — describe them in `interactions`.
 
 ### Game Widget (CRITICAL - NO BORING QUIZZES!)
 - **PREFER action/puzzle games over quizzes**

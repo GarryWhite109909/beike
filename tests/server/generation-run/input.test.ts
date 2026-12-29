@@ -18,6 +18,14 @@ import {
 import { withRouteRetry } from '@/lib/server/generation/run/retry';
 
 describe('run input', () => {
+  it('keeps a known lesson separate and refuses arbitrary reference text', () => {
+    const requirement = '八年级，浮力';
+    expect(parseRunInput({ requirement, lessonReference: 'inertia' })).toMatchObject({
+      ok: true,
+      value: { requirement, lessonReference: 'inertia' },
+    });
+    expect(parseRunInput({ requirement, lessonReference: 'unknown' })).toMatchObject({ ok: false });
+  });
   it('fills the defaults: no materials, generated agents, waiting outline review', () => {
     expect(parseRunInput({ requirement: 'Teach fractions' })).toEqual({
       ok: true,

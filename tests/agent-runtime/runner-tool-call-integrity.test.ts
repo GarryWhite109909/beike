@@ -473,7 +473,7 @@ describe('runner tool observer factory', () => {
         if (source !== 'default') expect(defaultFactory).not.toHaveBeenCalled();
         expect(mocks.buildAgent).toHaveBeenCalledOnce();
         expect(mocks.buildAgent.mock.lastCall?.[0].toolObserver).toEqual(
-          source === 'throwing' ? undefined : { ...options, identity: { actor: kind } },
+          source === 'throwing' ? undefined : { ...options, onRunSummary: expect.any(Function), identity: { actor: kind } },
         );
       } finally {
         setDefaultRunnerToolObserverFactory(undefined);

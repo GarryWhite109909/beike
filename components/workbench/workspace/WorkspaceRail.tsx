@@ -1,53 +1,49 @@
 'use client';
 
 /**
- * The workspace's navigation — the one tree for the whole Pro surface.
+ * The workspace's navigation rail — the MiniMax Code desktop sidebar shape.
  *
- * There used to be two: this tree on `/workspace`, and a two-row rail beside
- * an attached session. They are the same navigation and are now the same
- * component: whatever is open (a course, a conversation, both) is marked
- * `aria-current` in this tree, and opening something is a click on a row here
- * rather than a route change to a different shell.
+ * The rail is still the one tree for the Pro surface: whatever is open is
+ * marked `aria-current` here, and opening something is a click on a row rather
+ * than a route change to another shell. What changed is the shape of the tree:
  *
- * Shape, deliberately:
- *  - ONE LIST: the conversations, newest first, like any chat app. Courses
- *    used to share the body with them behind a Chats | Courses switch; they
- *    now live on the My courses page in the main area, which carries the
- *    whole library (folders, import, filing, rename, delete, generating
- *    courses), so the rail is navigation and nothing else;
- *  - a chat row is its title and its relative time; only a state worth a mark
- *    replaces the time — a quiet spinner while it runs, a question mark when
- *    the agent asked something and is waiting for the answer, a small alert
- *    when it failed. A finished run goes back to rest, with no "unread" dot;
- *  - long lists reveal one page at a time (`workspace-paging`), because this
- *    account can hold hundreds of chats and "reveal everything" is not a
- *    navigation;
- *  - above the list, the destinations: search (the global palette, ⌘K), my
- *    courses and the knowledge base (pages in the main area), then whatever
- *    the host registered (`lib/workbench/shell-extensions.tsx`);
- *  - at the foot, the account block. The workspace has no top bar, so its
- *    menu carries everything one would: language, theme, settings, the
- *    project's links, and the host's own entries (`WorkspaceAccount`);
- *  - rows are draggable: chats reorder against a hairline insertion line, and
- *    the resulting sequence is decided entirely by `workspace-order` — this
- *    file only wires the events;
- *  - every row carries the same hover-revealed ⋯ (`workspace-row-controls`):
- *    rename edits the name IN PLACE (the row becomes an input; Enter commits,
- *    Escape leaves it alone) and delete asks first.
+ *  - PRIMARY navigation at the top: a new task, the open-tab list, plugins and
+ *    skills, scheduled tasks (a marked "coming soon" placeholder), the built-in
+ *    pages (knowledge base, my courses, browser), search with its shortcut,
+ *    then whatever the host registered (`lib/workbench/shell-extensions.tsx`);
+ *  - a 会话 | 云端 segmented control: 会话 shows the project and task lists
+ *    below, 云端 shows a plain notice that cloud tasks are not available yet
+ *    (text only — no dead button);
+ *  - 项目 lists the owner's folders; hovering or focusing one opens a flyout to
+ *    its right with that folder's courses (click opens the course) and a
+ *    "新建文件夹" row. The phone sheet renders the flyout inline, so it opens on
+ *    click there. Creating a folder is an inline box: Enter commits, Escape
+ *    cancels, an empty name is ignored;
+ *  - 最近任务 is the conversation list, newest first (unless the user reordered
+ *    it). A chat row is its title and its relative time; only a state worth a
+ *    mark replaces the time — a quiet spinner while it runs, a question mark
+ *    when the agent asked something and is waiting for the answer, a small
+ *    alert when it failed. Long lists reveal one page at a time
+ *    (`workspace-paging`), rows drag-reorder against a hairline insertion
+ *    line (`workspace-order`), and every row's ⋯ menu renames IN PLACE or
+ *    deletes after a confirmation;
+ *  - at the foot, the account block. The workspace has no top bar, so its menu
+ *    carries language, theme, settings, the project's links, and the host's
+ *    own entries (`WorkspaceAccount`).
  *
- * Collapsed, it becomes a 60px icon strip with the same items: the mark, the
- * expand button, new chat and search, one glyph per destination, the chat
- * list's glyph (which expands the rail into it), and the account avatar.
+ * Collapsed, it becomes a 60px icon strip with the same destinations: the mark,
+ * the expand button, new task, tab list, plugins + skills, the built-in page
+ * glyphs, search, the host's entries, the task-list glyph (which expands the
+ * rail into it), and the account avatar. The placeholder entries (定时 and the
+ * cloud panel) are omitted from the strip.
  *
- * It folds from its own header — the row with the wordmark —
- * with the same `PaneFoldButton` the conversation and the classroom use. It used
- * to fold from a pill floating in the middle of its seam, on the argument that
- * the rail had no header; that left one line carrying two meanings, because the
- * seam is also the rail's width drag. The seam now resizes and nothing else,
- * like the other two.
+ * It folds from its own header — the row with the wordmark — with the same
+ * `PaneFoldButton` the conversation and the classroom use. The seam now
+ * resizes and nothing else, like the other two.
  */
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -59,13 +55,18 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  AlertCircle,
   BookOpen,
-  Library,
+  CalendarClock,
   Clock3,
+  Folder,
+  Globe2,
+  Library,
   LoaderCircle,
   MessageCircleQuestion,
   MessagesSquare,
+  PanelsTopLeft,
+  Plus,
+  Puzzle,
   RefreshCw,
   Search,
   SquareArrowOutUpRight,
@@ -106,14 +107,20 @@ import {
   useWorkbenchShellExtensions,
   type WorkbenchShellIcon,
 } from '@/lib/workbench/shell-extensions';
-import { WORKSPACE_COURSES_VIEW, WORKSPACE_LIBRARY_VIEW } from '@/lib/workbench/workspace-panes';
+import {
+  WORKSPACE_BROWSER_VIEW,
+  WORKSPACE_COURSES_VIEW,
+  WORKSPACE_LIBRARY_VIEW,
+} from '@/lib/workbench/workspace-panes';
 import { deleteWorkspaceSession } from '@/lib/workbench/workspace-actions';
 import { SESSION_TITLE_MAX_LENGTH, workbenchSessionTitle } from '@/lib/workbench/session-title';
 import { InlineNameRow, WorkspaceRowMenu } from './workspace-row-controls';
 import { shortcutLabel, useIsMac } from '@/lib/workbench/shortcuts';
+import type { FolderRecord } from '@/lib/types/folder';
+import type { StageListItem } from '@/lib/utils/stage-storage';
 
 /**
- * Rows the chat list shows before it pages: the list owns the rail's body,
+ * Rows the task list shows before it pages: the list owns the rail's body,
  * and this is still a window, not a dump.
  */
 const SESSION_ROW_LIMIT = 12;
@@ -140,6 +147,14 @@ export function WorkspaceRail({
   fadeIn = true,
   variant = 'rail',
   onCloseDrawer,
+  tabCount,
+  onOpenTabList,
+  onOpenSkills,
+  onComingSoon,
+  folders,
+  courses,
+  onOpenCourse,
+  onCreateFolder,
 }: {
   readonly sessions: readonly ProHomeSessionItem[];
   readonly sessionState: HomeDiscoveryState;
@@ -149,9 +164,9 @@ export function WorkspaceRail({
   readonly onToggleCollapsed: () => void;
   readonly onOpenSession: (id: string) => void;
   /**
-   * A new conversation in the middle column. Both entries below (the compose row
-   * and its collapsed `+`) call this ONE handler, and it deliberately does not
-   * touch the classroom pane — see `startNewConversation` in the shell.
+   * A new task in the middle column. Both entries (the primary row and its
+   * collapsed glyph) call this ONE handler, and it deliberately does not touch
+   * the classroom pane — see `startNewConversation` in the shell.
    */
   readonly onNewSession: () => void;
   /** Back to the bare `/workspace` — the logo, and the shell's own handler. */
@@ -160,7 +175,7 @@ export function WorkspaceRail({
    *  confirmed the delete. Rows are already gone optimistically down here. */
   readonly onSessionDeleted: (sessionId: string) => void;
   /**
-   * Name a chat. The shell owns the write (one writer for this row and the
+   * Name a task. The shell owns the write (one writer for this row and the
    * pane header both) and answers with a readable message when it is refused.
    */
   readonly onRenameSession: (sessionId: string, title: string) => Promise<string | null>;
@@ -196,6 +211,22 @@ export function WorkspaceRail({
   readonly variant?: 'rail' | 'drawer';
   /** The drawer's close button. Required for `variant: 'drawer'`. */
   readonly onCloseDrawer?: () => void;
+  /** How many workspace tabs are open; shown beside "标签页" when above zero. */
+  readonly tabCount: number;
+  /** "标签页" — the shell opens its tab list. */
+  readonly onOpenTabList: () => void;
+  /** "插件 + 技能" — the shell opens Settings on the skills section. */
+  readonly onOpenSkills: () => void;
+  /** A placeholder entry (定时) was clicked; the shell decides how to say so. */
+  readonly onComingSoon: (label: string) => void;
+  /** The owner's project folders, listed under 项目. */
+  readonly folders: readonly FolderRecord[];
+  /** The owner's courses, grouped into folders by `folderId` in the flyout. */
+  readonly courses: readonly StageListItem[];
+  /** Open a course from a project's flyout. */
+  readonly onOpenCourse: (courseId: string) => void;
+  /** Create a folder from the inline box (Enter commits, empty is ignored). */
+  readonly onCreateFolder: (name: string) => Promise<void> | void;
 }) {
   const drawer = variant === 'drawer';
   const { t } = useI18n();
@@ -204,6 +235,49 @@ export function WorkspaceRail({
   // ── Row maintenance: rename in place, delete after a question ────────
   // Which row is currently an input: two rows cannot be renamed at once.
   const [renamingSessionId, setRenamingSessionId] = useState<string | null>(null);
+
+  // ── Task source: sessions or the cloud placeholder ───────────────────
+  // 会话 is the default; 云端 is a text-only notice until cloud tasks ship.
+  const [taskTab, setTaskTab] = useState<'sessions' | 'cloud'>('sessions');
+
+  // ── Projects: which folder flyout is open, and where a new folder is typed ─
+  // In the desktop rail a flyout opens on hover/focus; in the drawer (where
+  // the flyout is inline) it opens on click. `creatingFolder` says which inline
+  // box is open: the section's "+" (root) or a flyout's last row.
+  const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const [creatingFolder, setCreatingFolder] = useState<'root' | 'flyout' | null>(null);
+  const folderList = useMemo(
+    () => [...(folders ?? [])].sort((a, b) => a.order - b.order),
+    [folders],
+  );
+  const courseList = courses ?? [];
+
+  const closeFlyout = useCallback(() => {
+    setOpenFolderId(null);
+    setCreatingFolder((current) => (current === 'flyout' ? null : current));
+  }, []);
+
+  /**
+   * Create a folder and say whether it landed. Resolves `false` on refusal so
+   * the inline box can stay open with what was typed rather than vanish; the
+   * error itself is toasted here, once.
+   */
+  const createFolder = useCallback(
+    async (name: string): Promise<boolean> => {
+      const trimmed = name.trim();
+      if (!trimmed) return false;
+      try {
+        await onCreateFolder(trimmed);
+        return true;
+      } catch (error) {
+        toast.error(
+          error instanceof Error && error.message ? error.message : '创建文件夹失败，请重试',
+        );
+        return false;
+      }
+    },
+    [onCreateFolder],
+  );
 
   // "Search" opens the shell's global search palette (⌘K / Ctrl K), from the
   // expanded rail and the folded strip alike.
@@ -218,7 +292,15 @@ export function WorkspaceRail({
    * navigates.
    */
   const extensions = useWorkbenchShellExtensions();
-  const destinations: readonly RailDestination[] = [
+  const viewDestinations: readonly RailDestination[] = [
+    {
+      id: WORKSPACE_LIBRARY_VIEW,
+      testId: 'pro-nav-library',
+      label: t('workspace.knowledgeBase.title'),
+      icon: Library,
+      active: activeView === WORKSPACE_LIBRARY_VIEW,
+      onSelect: () => onOpenView(WORKSPACE_LIBRARY_VIEW),
+    },
     {
       id: WORKSPACE_COURSES_VIEW,
       testId: 'pro-nav-my-courses',
@@ -228,36 +310,37 @@ export function WorkspaceRail({
       onSelect: () => onOpenView(WORKSPACE_COURSES_VIEW),
     },
     {
-      id: WORKSPACE_LIBRARY_VIEW,
-      testId: 'pro-nav-library',
-      label: t('workspace.knowledgeBase.title'),
-      icon: Library,
-      active: activeView === WORKSPACE_LIBRARY_VIEW,
-      onSelect: () => onOpenView(WORKSPACE_LIBRARY_VIEW),
+      id: WORKSPACE_BROWSER_VIEW,
+      testId: 'pro-nav-browser',
+      label: '浏览器',
+      icon: Globe2,
+      active: activeView === WORKSPACE_BROWSER_VIEW,
+      onSelect: () => onOpenView(WORKSPACE_BROWSER_VIEW),
     },
-    ...(extensions.navItems ?? []).map((item): RailDestination => {
-      const select = item.onSelect;
-      const selectDrawerAction = () => {
-        onCloseDrawer?.();
-        select?.();
-      };
-      return {
-        id: item.id,
-        testId: `pro-nav-host-${item.id}`,
-        label: item.label,
-        icon: item.icon,
-        tag: item.tag,
-        active: activeView === item.id,
-        href: item.render ? undefined : item.href,
-        external: item.external,
-        onSelect: item.render
-          ? () => onOpenView(item.id)
-          : drawer && select
-            ? selectDrawerAction
-            : select,
-      };
-    }),
   ];
+  const hostDestinations: readonly RailDestination[] = (extensions.navItems ?? []).map((item) => {
+    const select = item.onSelect;
+    const selectDrawerAction = () => {
+      onCloseDrawer?.();
+      select?.();
+    };
+    return {
+      id: item.id,
+      testId: `pro-nav-host-${item.id}`,
+      label: item.label,
+      icon: item.icon,
+      tag: item.tag,
+      ...(item.group ? { group: item.group } : {}),
+      active: activeView === item.id,
+      href: item.render ? undefined : item.href,
+      external: item.external,
+      onSelect: item.render
+        ? () => onOpenView(item.id)
+        : drawer && select
+          ? selectDrawerAction
+          : select,
+    };
+  });
 
   // How many extra pages the list has revealed (see `workspace-paging`);
   // absent means "at rest".
@@ -348,11 +431,6 @@ export function WorkspaceRail({
   );
 
   /**
-   * The collapsed strip's chat glyph is a destination, not a second "expand"
-   * button: it opens the rail onto the chat list it depicts.
-   */
-
-  /**
    * What a collapsed glyph says it will do — BOTH halves of it. Naming only the
    * destination ("chat") hid the fact that the press also reopens the rail,
    * which is the one thing a reader of a 60px strip needs to be told.
@@ -390,12 +468,38 @@ export function WorkspaceRail({
             data-testid="pro-workspace-new-session-mini"
             onClick={onNewSession}
             aria-keyshortcuts={newChatShortcut.aria}
-            aria-label={t('workspace.newSession')}
-            title={t('workspace.newSession')}
+            aria-label="新建任务"
+            title="新建任务"
             className="ws-mini-btn"
           >
             <SquarePen className="size-[18px]" aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            data-testid="pro-nav-tabs-mini"
+            onClick={onOpenTabList}
+            aria-label="标签页"
+            title="标签页"
+            className="ws-mini-btn"
+          >
+            <PanelsTopLeft className="size-[18px]" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="pro-nav-skills-mini"
+            onClick={onOpenSkills}
+            aria-label="插件 + 技能"
+            title="插件 + 技能"
+            className="ws-mini-btn"
+          >
+            <Puzzle className="size-[18px]" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="ws-mini-rule" aria-hidden="true" />
+        <div className="flex flex-col items-center gap-1 py-2">
+          {viewDestinations.map((item) => (
+            <RailDestinationButton key={item.id} item={item} mini />
+          ))}
           <button
             type="button"
             data-testid="pro-nav-search-mini"
@@ -406,22 +510,19 @@ export function WorkspaceRail({
           >
             <Search className="size-[18px]" aria-hidden="true" />
           </button>
-        </div>
-        <div className="ws-mini-rule" aria-hidden="true" />
-        <div className="flex flex-col items-center gap-1 py-2">
-          {destinations.map((item) => (
+          {hostDestinations.map((item) => (
             <RailDestinationButton key={item.id} item={item} mini />
           ))}
         </div>
         <div className="ws-mini-rule" aria-hidden="true" />
         <div className="flex flex-1 flex-col items-center gap-1 py-2">
-          {/* The chat list is a destination too: its glyph reopens the rail. */}
+          {/* The task list is a destination too: its glyph reopens the rail. */}
           <button
             type="button"
             data-testid="pro-nav-mini-sessions"
             onClick={onToggleCollapsed}
-            aria-label={expandLabel(t('workspace.sections.sessions'))}
-            title={expandLabel(t('workspace.sections.sessions'))}
+            aria-label={expandLabel('最近任务')}
+            title={expandLabel('最近任务')}
             aria-current={activeSessionId ? 'true' : undefined}
             aria-expanded={false}
             className="ws-mini-btn"
@@ -440,6 +541,112 @@ export function WorkspaceRail({
       </nav>
     );
   }
+
+  /** One project row, with its flyout of courses and the inline new-folder box. */
+  const renderFolderRow = (folder: FolderRecord) => {
+    const isOpen = openFolderId === folder.id;
+    const folderCourses = courseList.filter((course) => course.folderId === folder.id);
+    const createInFlyout = async (name: string) => {
+      const created = await createFolder(name);
+      if (created) setCreatingFolder(null);
+    };
+    return (
+      <div
+        key={folder.id}
+        data-testid={`pro-nav-project-${folder.id}`}
+        className="wsc-project"
+        onMouseEnter={drawer ? undefined : () => setOpenFolderId(folder.id)}
+        onMouseLeave={
+          drawer
+            ? undefined
+            : () => {
+                // While a folder name is being typed in the flyout, moving the
+                // pointer away must not take the box with it.
+                if (creatingFolder === 'flyout' && isOpen) return;
+                if (openFolderId === folder.id) closeFlyout();
+              }
+        }
+        onFocus={
+          drawer
+            ? undefined
+            : () => {
+                // Keyboard focus opens the flyout: it is the next Tab stop.
+                setOpenFolderId(folder.id);
+              }
+        }
+        onBlur={
+          drawer
+            ? undefined
+            : (event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                if (openFolderId === folder.id) closeFlyout();
+              }
+        }
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !isOpen) return;
+          event.preventDefault();
+          event.stopPropagation();
+          closeFlyout();
+          // The flyout is gone; put focus back on the row that opened it.
+          event.currentTarget.querySelector('button')?.focus();
+        }}
+      >
+        <button
+          type="button"
+          data-testid={`pro-nav-project-open-${folder.id}`}
+          aria-expanded={isOpen}
+          onClick={() => {
+            if (drawer) {
+              // In the drawer the flyout is inline, so click is the gesture.
+              if (isOpen) closeFlyout();
+              else setOpenFolderId(folder.id);
+            } else {
+              setOpenFolderId(folder.id);
+            }
+          }}
+          className="wsc-nav-item"
+        >
+          <Folder aria-hidden="true" />
+          <span className="wsc-nav-label">{folder.name}</span>
+        </button>
+        {isOpen ? (
+          <div
+            data-testid={`pro-nav-project-flyout-${folder.id}`}
+            className="wsc-flyout"
+            role="group"
+            aria-label={folder.name}
+          >
+            <div className="wsc-flyout-label">{folder.name}</div>
+            {folderCourses.map((course) => (
+              <button
+                key={course.id}
+                type="button"
+                data-testid={`pro-nav-project-course-${course.id}`}
+                onClick={() => onOpenCourse(course.id)}
+                className="wsc-flyout-item"
+              >
+                <BookOpen aria-hidden="true" />
+                <span>{course.name}</span>
+              </button>
+            ))}
+            {creatingFolder === 'flyout' ? (
+              <NewFolderInput onSubmit={createInFlyout} onCancel={() => setCreatingFolder(null)} />
+            ) : (
+              <button
+                type="button"
+                data-testid="pro-nav-new-folder-flyout"
+                onClick={() => setCreatingFolder('flyout')}
+                className="wsc-flyout-item"
+              >
+                <Plus aria-hidden="true" />
+                <span>新建文件夹</span>
+              </button>
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
 
   const renderSessionRow = (session: (typeof orderedSessions)[number]) => {
     const label = workbenchSessionTitle(session) ?? t('workspace.untitledSession');
@@ -558,18 +765,18 @@ export function WorkspaceRail({
         )}
       </div>
 
-      {/* New chat: the one raised object in the rail. It starts a conversation
-          and leaves an open classroom where it is (`startNewConversation`). */}
-      <div className="shrink-0 px-2 pb-1.5 pt-1">
+      {/* Primary navigation: the app's verbs first, then the pages, then host
+          entries. The container keeps the old destinations test hook. */}
+      <div className="wsc-nav shrink-0" data-testid="pro-nav-destinations">
         <button
           type="button"
           data-testid="pro-workspace-new-session"
           onClick={onNewSession}
           aria-keyshortcuts={drawer ? undefined : newChatShortcut.aria}
-          className="ws-new flex h-[38px] w-full min-w-0 items-center gap-2.5 rounded-[10px] px-[9px] text-[13.5px] font-medium focus-visible:outline-none"
+          className="wsc-nav-item"
         >
-          <SquarePen className="size-[18px] shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-left">{t('workspace.newSession')}</span>
+          <SquarePen aria-hidden="true" />
+          <span className="wsc-nav-label">新建任务</span>
           {drawer ? null : (
             <kbd
               data-testid="pro-workspace-new-session-shortcut"
@@ -580,66 +787,185 @@ export function WorkspaceRail({
             </kbd>
           )}
         </button>
-      </div>
-
-      {/* Destinations: search, the built-in pages, then the host's. */}
-      <div
-        className="flex shrink-0 flex-col gap-px px-2 pb-1 pt-1"
-        data-testid="pro-nav-destinations"
-      >
+        <button
+          type="button"
+          data-testid="pro-nav-tabs"
+          onClick={onOpenTabList}
+          className="wsc-nav-item"
+        >
+          <PanelsTopLeft aria-hidden="true" />
+          <span className="wsc-nav-label">标签页</span>
+          {tabCount > 0 ? (
+            <span
+              data-testid="pro-nav-tab-count"
+              className="shrink-0 text-[11.5px] tabular-nums text-[color:var(--ws-ink-mute)]"
+            >
+              {tabCount}
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          data-testid="pro-nav-skills"
+          onClick={onOpenSkills}
+          className="wsc-nav-item"
+        >
+          <Puzzle aria-hidden="true" />
+          <span className="wsc-nav-label">插件 + 技能</span>
+        </button>
+        <button
+          type="button"
+          data-testid="pro-nav-scheduled"
+          onClick={() => onComingSoon('定时')}
+          className="wsc-nav-item"
+        >
+          <CalendarClock aria-hidden="true" />
+          <span className="wsc-nav-label">定时</span>
+          <span className="wsc-nav-soon">即将上线</span>
+        </button>
+        {viewDestinations.map((item) => (
+          <RailDestinationButton key={item.id} item={item} />
+        ))}
         <button
           type="button"
           data-testid="pro-nav-search"
           onClick={onOpenSearch}
           aria-keyshortcuts={drawer ? undefined : searchShortcut.aria}
-          className="ws-nav-item"
+          className="wsc-nav-item"
         >
-          <Search className="size-[18px] shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-left">{t('workspace.nav.search')}</span>
+          <Search aria-hidden="true" />
+          <span className="wsc-nav-label">{t('workspace.nav.search')}</span>
           {drawer ? null : (
             <kbd data-testid="pro-nav-search-shortcut" className="ws-kbd" aria-hidden="true">
               {searchShortcut.label}
             </kbd>
           )}
         </button>
-        {destinations.map((item) => (
-          <RailDestinationButton key={item.id} item={item} />
-        ))}
+        {hostDestinations.map((item, index) => {
+          const showGroup =
+            Boolean(item.group) && item.group !== hostDestinations[index - 1]?.group;
+          return (
+            <Fragment key={item.id}>
+              {showGroup ? (
+                <div className="ws-nav-group" aria-hidden="true">
+                  {item.group}
+                </div>
+              ) : null}
+              <RailDestinationButton item={item} />
+            </Fragment>
+          );
+        })}
       </div>
 
-      {/* The list's name on the divider, outside the scroller so it stays put
-          while the list scrolls. The section below already carries this name for
-          assistive tech. */}
+      {/* 会话 | 云端: sessions own the lists below; cloud is a notice only. */}
       <div
-        data-testid="pro-nav-list-heading"
-        aria-hidden="true"
-        className="flex shrink-0 items-center gap-2 px-4 pb-1 pt-2.5 text-[11.5px] font-medium tracking-[0.02em] text-[color:var(--ws-ink-mute)]"
+        className="wsc-seg shrink-0"
+        role="group"
+        aria-label="任务来源"
+        data-testid="pro-nav-task-source"
       >
-        <span>{t('workspace.sections.sessions')}</span>
-      </div>
-
-      <div
-        data-testid="pro-nav-list"
-        className="ws-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 pt-0.5"
-      >
-        <RailList
-          id="sessions"
-          title={t('workspace.sections.sessions')}
-          count={sessions.length}
-          state={sessionState}
-          emptyLabel={t('workspace.sessionsEmpty')}
-          onRetry={onReloadSessions}
+        <button
+          type="button"
+          className="wsc-seg-btn"
+          aria-pressed={taskTab === 'sessions'}
+          onClick={() => setTaskTab('sessions')}
         >
-          <PagedRows
-            id="sessions"
-            items={orderedSessions}
-            initial={SESSION_ROW_LIMIT}
-            pages={pagesFor(pages, 'sessions')}
-            onMore={() => openPage('sessions', orderedSessions, SESSION_ROW_LIMIT)}
-            render={(session) => renderSessionRow(session)}
-          />
-        </RailList>
+          会话
+        </button>
+        <button
+          type="button"
+          className="wsc-seg-btn"
+          aria-pressed={taskTab === 'cloud'}
+          onClick={() => setTaskTab('cloud')}
+        >
+          云端
+        </button>
       </div>
+
+      {taskTab === 'cloud' ? (
+        <div className="wsc-cloud" data-testid="pro-nav-cloud">
+          <p>云端任务即将上线</p>
+        </div>
+      ) : (
+        <>
+          {/* 项目: folders; each row's flyout lists the courses filed under it. */}
+          <div className="wsc-section shrink-0" data-testid="pro-nav-projects-heading">
+            <span>项目</span>
+            <button
+              type="button"
+              data-testid="pro-nav-new-folder"
+              aria-label="新建文件夹"
+              title="新建文件夹"
+              onClick={() => {
+                setOpenFolderId(null);
+                setCreatingFolder((current) => (current === 'root' ? null : 'root'));
+              }}
+              className="wsc-section-action"
+            >
+              <Plus aria-hidden="true" />
+            </button>
+          </div>
+          <div
+            className="wsc-projects shrink-0"
+            data-drawer={drawer ? 'true' : undefined}
+            data-testid="pro-nav-projects"
+          >
+            {folderList.length === 0 ? (
+              <p className="wsc-flyout-empty">还没有项目</p>
+            ) : (
+              folderList.map(renderFolderRow)
+            )}
+            {creatingFolder === 'root' ? (
+              <NewFolderInput
+                onSubmit={async (name) => {
+                  const created = await createFolder(name);
+                  if (created) setCreatingFolder(null);
+                }}
+                onCancel={() => setCreatingFolder(null)}
+              />
+            ) : null}
+          </div>
+
+          {/* 最近任务: its heading stays outside the scroller so it stays put
+              while the list scrolls. Reload asks the shell to refetch. */}
+          <div className="wsc-section shrink-0" data-testid="pro-nav-list-heading">
+            <span>最近任务</span>
+            <button
+              type="button"
+              data-testid="pro-nav-reload-sessions"
+              aria-label="刷新最近任务"
+              title="刷新最近任务"
+              onClick={onReloadSessions}
+              className="wsc-section-action"
+            >
+              <RefreshCw aria-hidden="true" />
+            </button>
+          </div>
+
+          <div
+            data-testid="pro-nav-list"
+            className="ws-scroll flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 pt-0.5"
+          >
+            <RailList
+              id="sessions"
+              title="最近任务"
+              count={sessions.length}
+              state={sessionState}
+              emptyLabel={t('workspace.sessionsEmpty')}
+              onRetry={onReloadSessions}
+            >
+              <PagedRows
+                id="sessions"
+                items={orderedSessions}
+                initial={SESSION_ROW_LIMIT}
+                pages={pagesFor(pages, 'sessions')}
+                onMore={() => openPage('sessions', orderedSessions, SESSION_ROW_LIMIT)}
+                render={(session) => renderSessionRow(session)}
+              />
+            </RailList>
+          </div>
+        </>
+      )}
 
       {/* The account block: who is here, and the menu with everything a top
           bar would otherwise carry (language, theme, settings, the project's
@@ -657,10 +983,64 @@ export function WorkspaceRail({
   );
 }
 
+/* ── Folder creation ──────────────────────────────────────────────────── */
+
+/**
+ * The inline new-folder box shared by the section's "+" and a flyout's last
+ * row. Enter commits; Escape cancels before the flyout behind it hears the key;
+ * an empty name is ignored (there is nothing to create, so nothing happens).
+ * The box owns its draft so a refused name stays in front of the user to fix.
+ */
+function NewFolderInput({
+  onSubmit,
+  onCancel,
+}: {
+  readonly onSubmit: (name: string) => Promise<void>;
+  readonly onCancel: () => void;
+}) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    if (busy) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    try {
+      await onSubmit(trimmed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="wsc-inline-input">
+      <input
+        autoFocus
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            void submit();
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
+        placeholder="文件夹名称"
+        aria-label="新建文件夹"
+        disabled={busy}
+      />
+    </div>
+  );
+}
+
 /* ── Rail lists ───────────────────────────────────────────────────────── */
 
 /**
- * The chat list, without a head of its own: the three states a list can be
+ * The task list, without a head of its own: the three states a list can be
  * in before it has any rows to show. `count` is read, not
  * rendered — it is how this component knows the list is empty.
  */
@@ -887,6 +1267,7 @@ interface RailDestination {
   readonly icon: WorkbenchShellIcon;
   readonly active: boolean;
   readonly tag?: string;
+  readonly group?: string;
   readonly href?: string;
   readonly external?: boolean;
   readonly onSelect?: () => void;
@@ -904,14 +1285,14 @@ function RailDestinationButton({
   readonly mini?: boolean;
 }) {
   const Icon = item.icon;
-  const className = mini ? cn('ws-mini-btn', item.active && 'ws-mini-on') : 'ws-nav-item';
+  const className = mini ? cn('ws-mini-btn', item.active && 'ws-mini-on') : 'wsc-nav-item';
   const content = mini ? (
     <Icon className="size-[18px]" aria-hidden />
   ) : (
     <>
-      <Icon className="size-[18px] shrink-0" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-      {item.tag ? <span className="ws-nav-tag">{item.tag}</span> : null}
+      <Icon aria-hidden />
+      <span className="wsc-nav-label">{item.label}</span>
+      {item.tag ? <span className="wsc-nav-soon">{item.tag}</span> : null}
       {/* A link that leaves the shell says so, as the account menu's links do. */}
       {item.href && item.external ? (
         <SquareArrowOutUpRight className="size-3 shrink-0 opacity-50" aria-hidden />
@@ -1061,7 +1442,7 @@ function SessionRowMark({
           data-testid={`pro-nav-session-failed-${session.id}`}
           className="ws-row-fail"
         >
-          <AlertCircle className="size-3.5" aria-hidden="true" />
+          {t('workspace.sessionStatus.failed')}
         </span>
       );
   }

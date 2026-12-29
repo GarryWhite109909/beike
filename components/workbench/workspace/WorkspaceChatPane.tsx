@@ -49,7 +49,9 @@ export function WorkspaceChatPane({
   newConversation,
   conversation,
   onStartNewChat,
+  previewControls,
 }: {
+  readonly previewControls?: React.ReactNode;
   /**
    * The pane's width in px. The conversation keeps ITS OWN column in every
    * layout — with a classroom beside it and without — so that opening a
@@ -262,6 +264,7 @@ export function WorkspaceChatPane({
         {draftConversation || !presentation ? null : (
           <span className="ws-pane-eyebrow shrink-0">{t(presentation.labelKey)}</span>
         )}
+        {previewControls}
         {onCollapse ? (
           <PaneFoldButton
             testId="workspace-chat-fold"

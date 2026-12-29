@@ -430,6 +430,8 @@ describe('what the shell renders', () => {
       classroomTab: false,
       home: false,
       view: null,
+      browser: false,
+      newTab: false,
     });
   });
 
@@ -474,14 +476,11 @@ describe('persisted pane preferences', () => {
     expect(parseCollapsed('true', true)).toBe(false);
   });
 
-  it('folds the rail by default on the home surface only', () => {
-    expect(defaultNavCollapsed(readWorkspacePanes(search('')))).toBe(true);
-    expect(defaultNavCollapsed(readWorkspacePanes(search('session=')))).toBe(true);
-    expect(defaultNavCollapsed(readWorkspacePanes(search('session=s1')))).toBe(false);
-    expect(defaultNavCollapsed(readWorkspacePanes(search('course=c1')))).toBe(false);
-    expect(defaultNavCollapsed(readWorkspacePanes(search('session=s1&course=c1')))).toBe(false);
-    expect(defaultNavCollapsed(readWorkspacePanes(search('view=library')))).toBe(false);
-    expect(defaultNavCollapsed(readWorkspacePanes(search('view=courses')))).toBe(false);
+  it('never folds the rail by default', () => {
+    // The sidebar is the workspace's primary navigation on every surface, home
+    // included: a first visit that hides it behind a 60px strip is a workspace
+    // nobody can find their way around.
+    expect(defaultNavCollapsed()).toBe(false);
   });
 });
 
@@ -537,6 +536,8 @@ describe('main-area pages', () => {
       classroomTab: false,
       home: false,
       view: 'courses',
+      browser: false,
+      newTab: false,
     });
   });
 });

@@ -5,6 +5,28 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import type { ModelConfigFile } from '@/lib/server/model-config/openmaic-yml';
+import { revisionOf } from '@/lib/server/course-adaptation';
+import type { AppDocument } from '@/lib/document-store';
+
+const sourceCourse: AppDocument = {
+  stage: { id: 'source', name: 'Course', createdAt: 1, updatedAt: 1 },
+  scenes: [
+    {
+      id: 'q',
+      stageId: 'source',
+      title: 'Quiz',
+      order: 1,
+      type: 'quiz',
+      content: { type: 'quiz', questions: [] },
+    },
+  ],
+};
+vi.mock('@/lib/server/stage-access', () => ({
+  resolveStageAccess: async () => ({ ownerId: 'test-owner' }),
+}));
+vi.mock('@/lib/server/agent-runtime/owner-scoped-documents', () => ({
+  getOwnerScopedDocumentStore: async () => ({ loadDocument: async () => sourceCourse }),
+}));
 
 const mocks = vi.hoisted(() => ({
   upstream: vi.fn(),
@@ -17,8 +39,18 @@ vi.mock('@/lib/ai/providers', async (original) => ({
   getModel: () => ({ model: {}, modelInfo: undefined }),
 }));
 vi.mock('@/lib/ai/llm', () => ({
-  callLLM: async () => {
+  callLLM: async (_params: unknown, source: string) => {
     mocks.upstream();
+    if (source === 'scene-content') {
+      return {
+        text: JSON.stringify({
+          question: 'Q',
+          options: ['1', '2', '3'],
+          answer: 'A',
+          analysis: 'Reason',
+        }),
+      };
+    }
     return { text: '{"score":1,"comment":"OK"}' };
   },
 }));
@@ -252,6 +284,19 @@ const ROUTES: RouteCase[] = [
       );
     },
   })),
+  {
+    path: 'stages/[id]/adapt',
+    invoke: async () =>
+      (await import('@/app/api/stages/[id]/adapt/route')).POST(
+        request('/api/stages/source/adapt', {
+          action: 'suggest',
+          sceneId: 'q',
+          revision: revisionOf(sourceCourse),
+          note: 'Review',
+        }),
+        { params: Promise.resolve({ id: 'source' }) },
+      ),
+  },
   {
     path: 'quiz-grade',
     invoke: async () =>

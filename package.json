@@ -33,6 +33,7 @@
     "eval:outline-language": "node --import tsx --import ./eval/shared/node-conditions.mjs eval/outline-language/runner.ts",
     "eval:orchestration:answering": "node --import tsx --import ./eval/shared/node-conditions.mjs eval/orchestration/answering-runner.ts",
     "eval:orchestration:answer-content": "node --import tsx --import ./eval/shared/node-conditions.mjs eval/orchestration/answer-content-runner.ts",
+    "eval:agent-headless": "node --import tsx --import ./eval/shared/node-conditions.mjs eval/agent-headless/runner.ts",
     "sync:interactive-assets": "node scripts/sync-interactive-assets.mjs",
     "sandbox:preview": "node --env-file=.env.local scripts/sandbox-preview-gateway.mjs"
   },

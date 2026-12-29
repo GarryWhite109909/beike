@@ -112,8 +112,6 @@
       "upload": "Importer un skill",
       "uploadZip": "Importer une archive zip",
       "uploadFolder": "Importer un dossier",
-      "officialDownload": "Skill officiel OpenMAIC",
-      "officialDownloadDesc": "SOP guidé par agents : importez ce skill dans un autre espace de travail d’agents pour obtenir la génération de classes en Live Demo, le déploiement local, la configuration des clés, la génération de classes et le développement secondaire.",
       "retry": "Réessayer",
       "errNotZip": "Seules les archives zip sont acceptées",
       "errNoSkillMdZip": "Aucun SKILL.md trouvé dans l’archive",
@@ -210,6 +208,7 @@
       "input": "Entrée",
       "error": "Erreur",
       "result": "Résultat brut",
+      "images": "Images",
       "outline": "Plan",
       "process": "Déroulé",
       "truncated": "Résultat trop long, tronqué"

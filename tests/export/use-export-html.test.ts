@@ -78,6 +78,7 @@ beforeEach(() => {
     inlineFailures: [],
     unresolvedMedia: [],
     missingAudioCount: 0,
+    interactiveOffline: { brokenPages: 0, brokenReasons: [], unbundled: [] },
     byteSize: 1024,
   });
   root = createRoot(document.createElement('div'));
@@ -137,6 +138,7 @@ describe('useExportHtml', () => {
       inlineFailures: [],
       unresolvedMedia: [],
       missingAudioCount: 0,
+      interactiveOffline: { brokenPages: 0, brokenReasons: [], unbundled: [] },
       byteSize: STANDALONE_HTML_SIZE_WARNING_BYTES + 1,
     });
     await act(async () => {
@@ -169,6 +171,7 @@ describe('useExportHtml', () => {
       inlineFailures: [],
       unresolvedMedia: [],
       missingAudioCount: 1,
+      interactiveOffline: { brokenPages: 0, brokenReasons: [], unbundled: [] },
       byteSize: 420 * 1024 * 1024,
       singleFileBytes: 560 * 1024 * 1024,
     });
@@ -238,6 +241,7 @@ describe('useExportHtml', () => {
       inlineFailures: [],
       unresolvedMedia: [],
       missingAudioCount: 2,
+      interactiveOffline: { brokenPages: 0, brokenReasons: [], unbundled: [] },
       byteSize: 1024,
     });
     await act(async () => {
@@ -256,6 +260,7 @@ describe('useExportHtml', () => {
       inlineFailures: ['https://x.example/a.png'],
       unresolvedMedia: [],
       missingAudioCount: 1,
+      interactiveOffline: { brokenPages: 0, brokenReasons: [], unbundled: [] },
       byteSize: 1024,
     });
     await act(async () => {
@@ -266,6 +271,31 @@ describe('useExportHtml', () => {
     expect(message).toContain('export.narrationMissing {"count":1}');
   });
 
+  it('always warns about interactive pages that cannot run offline', async () => {
+    mocks.buildStandaloneHtmlExport.mockResolvedValueOnce({
+      format: 'html',
+      blob: new Blob(['<!doctype html>'], { type: 'text/html' }),
+      fileName: 'course.html',
+      inlineFailures: [],
+      unresolvedMedia: [],
+      missingAudioCount: 0,
+      interactiveOffline: {
+        brokenPages: 2,
+        brokenReasons: ['unsupported-importmap-scopes'],
+        unbundled: [],
+      },
+      byteSize: 1024,
+    });
+    await act(async () => {
+      await latest!.exportStandaloneHtml({ includeNarration: true });
+    });
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    expect(mocks.toast.warning).toHaveBeenCalledWith(
+      'export.interactiveOffline {"count":2}',
+      expect.objectContaining({ id: 'toast' }),
+    );
+  });
+
   it('only suggests exporting without narration when narration was included', async () => {
     const large = {
       blob: new Blob(['<!doctype html>'], { type: 'text/html' }),
@@ -273,6 +303,7 @@ describe('useExportHtml', () => {
       inlineFailures: [],
       unresolvedMedia: [],
       missingAudioCount: 0,
+      interactiveOffline: { brokenPages: 0, brokenReasons: [], unbundled: [] },
       byteSize: STANDALONE_HTML_SIZE_WARNING_BYTES + 1,
     };
     mocks.buildStandaloneHtmlExport.mockResolvedValueOnce(large);

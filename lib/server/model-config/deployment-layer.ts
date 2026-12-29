@@ -1,7 +1,6 @@
 import {
   LEGACY_BEARER_TOKEN_ENV,
   PROVIDER_MIGRATION_NOTICE,
-  PROVIDER_MIGRATION_URL,
 } from '@/lib/config/provider-migration';
 import { deprecatedProviderSettings, legacyForceOffSettings } from '@/lib/server/provider-config';
 import type { ModelConfigFile } from './openmaic-yml';
@@ -52,8 +51,8 @@ function retiredVariableNotices(): string[] {
 function legacyForceOffNotices(): string[] {
   return legacyForceOffSettings().map(({ section, id, setting, replacement }) =>
     replacement
-      ? `${PROVIDER_MIGRATION_NOTICE} server-providers.yml ${setting}. Set ${replacement}=false instead, then delete server-providers.yml once every entry in it is migrated; until then this entry still turns the provider off unless ${replacement} is set to a value that turns it on (non-empty and not false, 0, no or off). Migration: ${PROVIDER_MIGRATION_URL}`
-      : `${PROVIDER_MIGRATION_NOTICE} server-providers.yml ${setting}. No environment variable replaces it: ${id} is not a built-in ${section} provider with an off switch. It still applies until server-providers.yml is deleted. Migration: ${PROVIDER_MIGRATION_URL}`,
+      ? `${PROVIDER_MIGRATION_NOTICE} server-providers.yml ${setting}. Set ${replacement}=false instead, then delete server-providers.yml once every entry in it is migrated; until then this entry still turns the provider off unless ${replacement} is set to a value that turns it on (non-empty and not false, 0, no or off).`
+      : `${PROVIDER_MIGRATION_NOTICE} server-providers.yml ${setting}. No environment variable replaces it: ${id} is not a built-in ${section} provider with an off switch. It still applies until server-providers.yml is deleted.`,
   );
 }
 
@@ -73,7 +72,7 @@ function withoutRetiredAssignments(file: ModelConfigFile): {
     config: { ...file, slots: withoutAssignmentsNaming(file.slots, retired) } as ModelConfigFile,
     notices: [...retired].map(
       (id) =>
-        `providers.${id} is not used: ${retiredPresetReason(file.providers![id].preset)}. Slots that named it follow their parents again; remove it from openmaic.yml and assign another provider`,
+        `providers.${id} is not used: ${retiredPresetReason(file.providers![id].preset)}. Slots that named it follow their parents again; remove it from the deployment configuration and assign another provider`,
     ),
   };
 }
@@ -97,7 +96,7 @@ export function loadDeploymentLayer(): DeploymentLayer {
     ...retiredVariableNotices(),
     ...(deprecated.length
       ? [
-          `${PROVIDER_MIGRATION_NOTICE} ${deprecated.join(', ')}. Provider configuration comes from openmaic.yml or Model Settings. Migration: ${PROVIDER_MIGRATION_URL}`,
+          `${PROVIDER_MIGRATION_NOTICE} ${deprecated.join(', ')}. Provider configuration comes from the deployment configuration or Model Settings.`,
         ]
       : []),
     ...legacyForceOffNotices(),
@@ -122,7 +121,7 @@ export function loadDeploymentLayer(): DeploymentLayer {
           )
           .map(
             ([id]) =>
-              `Server-managed provider "${id}" has no explicit model list. Set openmaic.yml providers.${id}.models; only default/fallback models are usable.`,
+              `Server-managed provider "${id}" has no explicit model list. Set providers.${id}.models in the deployment configuration; only default/fallback models are usable.`,
           ),
       ],
     };

@@ -16,18 +16,23 @@ import { WaitingBar } from './waiting-bar';
 export function ActionCluster({
   nodes,
   plan = [],
+  sessionId,
   ongoing = false,
   t = defaultWorkbenchTranslator,
 }: {
   nodes: ChatNode[];
   plan?: PlannedPage[];
+  sessionId?: string | null;
   ongoing?: boolean;
   t?: WorkbenchTranslator;
 }) {
   const bars = nodes.filter((node) => node.kind !== 'waiting');
   if (bars.length === 0) return nodes.length > 0 ? <WaitingBar t={t} /> : null;
   // A group says it is still working on its own line; the wait is part of that.
-  if (bars.length > 1) return <ActivityGroup nodes={nodes} plan={plan} ongoing={ongoing} t={t} />;
+  if (bars.length > 1)
+    return (
+      <ActivityGroup nodes={nodes} plan={plan} sessionId={sessionId} ongoing={ongoing} t={t} />
+    );
 
   const [bar] = bars;
   const single =
@@ -40,7 +45,7 @@ export function ActionCluster({
         t={t}
       />
     ) : (
-      <ToolCard node={bar} plan={plan} t={t} />
+      <ToolCard node={bar} plan={plan} sessionId={sessionId} t={t} />
     );
   if (nodes.at(-1)?.kind !== 'waiting') return single;
   return (

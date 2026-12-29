@@ -1137,13 +1137,13 @@ describe('workspace home intent', () => {
 });
 
 describe('the navigation rail default', () => {
-  it('starts folded on the home surface, from the first render, without storing it', async () => {
+  it('starts expanded on the home surface, from the first render, without storing it', async () => {
     mocks.searchParams = new URLSearchParams('');
 
     await render();
 
     expect(mocks.railCollapsedSeen.length).toBeGreaterThan(0);
-    expect(mocks.railCollapsedSeen.every((collapsed) => collapsed === true)).toBe(true);
+    expect(mocks.railCollapsedSeen.every((collapsed) => collapsed === false)).toBe(true);
     expect(localStorage.getItem(NAV_COLLAPSED_STORAGE_KEY)).toBeNull();
   });
 
@@ -1180,11 +1180,11 @@ describe('the navigation rail default', () => {
 
     await act(async () => (mocks.railProps?.onOpenSession as (id: string) => void)('session-1'));
     expect(mocks.routerPush).toHaveBeenLastCalledWith('/workspace?session=session-1');
-    expect(mocks.railProps?.collapsed).toBe(true);
+    expect(mocks.railProps?.collapsed).toBe(false);
 
     await act(async () => (mocks.railProps?.onToggleCollapsed as () => void)());
-    expect(mocks.railProps?.collapsed).toBe(false);
-    expect(localStorage.getItem(NAV_COLLAPSED_STORAGE_KEY)).toBe('0');
+    expect(mocks.railProps?.collapsed).toBe(true);
+    expect(localStorage.getItem(NAV_COLLAPSED_STORAGE_KEY)).toBe('1');
   });
 });
 
@@ -1704,7 +1704,12 @@ describe('the global search', () => {
     await render();
     await chord({ ctrlKey: true });
     expect(mocks.searchProps?.onOpenSession).toBe(mocks.railProps?.onOpenSession);
-    expect(mocks.searchProps?.onOpenView).toBe(mocks.railProps?.onOpenView);
+    // The rail's pages go through the shell's own navigation as well; it wraps
+    // it only so its own "browser" entry opens a tab instead of a page.
+    await act(async () => (mocks.railProps?.onOpenView as (view: string) => void)('library'));
+    expect(String(mocks.routerPush.mock.calls.at(-1)?.[0])).toContain('view=library');
+    await act(async () => (mocks.searchProps?.onOpenView as (view: string) => void)('courses'));
+    expect(String(mocks.routerPush.mock.calls.at(-1)?.[0])).toContain('view=courses');
   });
 });
 

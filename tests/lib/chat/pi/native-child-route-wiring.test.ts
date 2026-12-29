@@ -1246,7 +1246,9 @@ describe('PR2 Native Child route production wiring', () => {
 
     expect(response.status).toBe(400);
     expect(body).toMatchObject({
-      error: expect.stringContaining('#migrating-from-the-legacy-configuration'),
+      error: expect.stringContaining(
+        'Configure providers and slots in the deployment configuration instead.',
+      ),
     });
     expect(mocks.streamLLM).not.toHaveBeenCalled();
     expect(mocks.searchWeb).not.toHaveBeenCalled();

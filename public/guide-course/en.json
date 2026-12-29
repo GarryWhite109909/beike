@@ -1,12 +1,12 @@
 {
   "dslVersion": "0.3.0",
   "stage": {
-    "id": "guide-openmaic-en",
-    "name": "OpenMAIC in 5 Minutes",
+    "id": "guide-zhixu-en",
+    "name": "Zhixu · Lesson planning in 5 minutes",
     "agentIds": ["gen-yy7QeLrg", "gen--S25ynUT", "gen-Qk7aavax"],
     "createdAt": 1793880000000,
     "updatedAt": 1793880000000,
-    "description": "A light, friendly first look at OpenMAIC for new students and teachers.",
+    "description": "A first look at preparing, rehearsing and editing a lesson in Zhixu.",
     "generatedAgentConfigs": [
       {
         "id": "gen-yy7QeLrg",
@@ -72,8 +72,8 @@
       "id": "scene-p1",
       "type": "slide",
       "order": 1,
-      "title": "What is OpenMAIC?",
-      "stageId": "guide-openmaic-en",
+      "title": "Planning with Zhixu",
+      "stageId": "guide-zhixu-en",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p1",
@@ -87,9 +87,9 @@
         {
           "id": "s1_1",
           "type": "speech",
-          "text": "Hi there, I'm Ms. Lane, your teacher. With OpenMAIC, you type a topic you want to learn, and a few minutes later you have a whole class.",
-          "audioId": "/guide-course/en/audio/s1_1.mp3",
-          "audioUrl": "/guide-course/en/audio/s1_1.mp3"
+          "text": "Welcome to Zhixu. Start with a topic and turn it into an interactive lesson you can rehearse and edit.",
+          "audioId": "/guide-course/en/audio/prepare.mp3",
+          "audioUrl": "/guide-course/en/audio/prepare.mp3"
         },
         {
           "id": "a1_2",
@@ -163,7 +163,7 @@
               "width": 470,
               "height": 64,
               "rotate": 0,
-              "content": "<p style=\"font-size:40px;color:#1F2340;font-weight:bold;text-align:left;\">What is OpenMAIC?</p>",
+              "content": "<p style=\"font-size:40px;color:#1F2340;font-weight:bold;text-align:left;\">Planning with Zhixu</p>",
               "defaultFontName": "Arial",
               "defaultColor": "#1F2340",
               "lineHeight": 1.4,
@@ -381,7 +381,7 @@
       "type": "slide",
       "order": 2,
       "title": "What to type first",
-      "stageId": "guide-openmaic-en",
+      "stageId": "guide-zhixu-en",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p2",
@@ -408,9 +408,9 @@
         {
           "id": "s2_2",
           "type": "speech",
-          "text": "A learner could write: help me understand compound interest with everyday examples. A teacher might say: a fifteen-minute lesson on the Pythagorean theorem for 8th graders, with one practice question.",
-          "audioId": "/guide-course/en/audio/s2_2.mp3",
-          "audioUrl": "/guide-course/en/audio/s2_2.mp3"
+          "text": "For a rehearsal, try explaining compound interest with an everyday example. For a lesson, ask for: a fifteen-minute lesson on the Pythagorean theorem for 8th graders, with one practice question.",
+          "audioId": "/guide-course/en/audio/examples.mp3",
+          "audioUrl": "/guide-course/en/audio/examples.mp3"
         },
         {
           "id": "a2_3",
@@ -523,7 +523,7 @@
               "width": 500,
               "height": 30,
               "rotate": 0,
-              "content": "<p style=\"font-size:16px;color:#A3A6B8;text-align:left;\">Describe what you want to learn…</p>",
+              "content": "<p style=\"font-size:16px;color:#A3A6B8;text-align:left;\">Describe your lesson…</p>",
               "defaultFontName": "Arial",
               "defaultColor": "#1F2340",
               "lineHeight": 1.4,
@@ -632,7 +632,7 @@
               "fixedRatio": false,
               "fill": "#D1FAE5",
               "text": {
-                "content": "<p style=\"font-size:16px;color:#047857;font-weight:bold;text-align:left;\">A learner</p><p style=\"font-size:16px;color:#1F2340;font-weight:bold;text-align:left;\">\"Help me understand compound interest with everyday examples\"</p>",
+                "content": "<p style=\"font-size:16px;color:#047857;font-weight:bold;text-align:left;\">Rehearsal</p><p style=\"font-size:16px;color:#1F2340;font-weight:bold;text-align:left;\">\"Explain compound interest with everyday examples\"</p>",
                 "defaultFontName": "Arial",
                 "defaultColor": "#1F2340",
                 "align": "middle",
@@ -668,7 +668,7 @@
       "type": "slide",
       "order": 3,
       "title": "What happens after you send",
-      "stageId": "guide-openmaic-en",
+      "stageId": "guide-zhixu-en",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p3",
@@ -1218,7 +1218,7 @@
       "type": "interactive",
       "order": 4,
       "title": "How a class works: try the buttons",
-      "stageId": "guide-openmaic-en",
+      "stageId": "guide-zhixu-en",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p4",
@@ -1268,7 +1268,7 @@
       "type": "slide",
       "order": 5,
       "title": "Want changes? Just ask",
-      "stageId": "guide-openmaic-en",
+      "stageId": "guide-zhixu-en",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p5",
@@ -1608,7 +1608,7 @@
       "type": "slide",
       "order": 6,
       "title": "Where your classes live",
-      "stageId": "guide-openmaic-en",
+      "stageId": "guide-zhixu-en",
       "createdAt": 1793880000000,
       "updatedAt": 1793880000000,
       "outlineId": "p6",
@@ -2076,7 +2076,7 @@
           }
         ]
       },
-      "stageId": "guide-openmaic-en",
+      "stageId": "guide-zhixu-en",
       "createdAt": 1793880000000,
       "outlineId": "p7",
       "updatedAt": 1793880000000
@@ -2084,7 +2084,7 @@
   ],
   "outline": {
     "outlines": [],
-    "requirement": "OpenMAIC in 5 Minutes",
+    "requirement": "Zhixu · Lesson planning in 5 minutes",
     "generationComplete": true
   }
 }

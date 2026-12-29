@@ -30,6 +30,12 @@ import {
   contextBudgetReason,
 } from '@/lib/agent/runtime/context-budget-error';
 import { SESSION_INTERRUPT_REASONS, SESSION_RESUME_REASONS } from '@/lib/agent-runtime/lifecycle';
+import {
+  progressSteps,
+  taskProgressFrame,
+  type PlanStep,
+  type TaskProgress,
+} from '@/lib/agent-runtime/task-progress';
 import { isSkillLoadTool, skillLoadId } from './skill-load';
 import {
   defaultWorkbenchTranslator,
@@ -217,6 +223,12 @@ export interface ChatNode {
   toolResultText?: string;
   /** The memory cap clipped the raw result; presentation adds a localized marker. */
   toolResultTruncated?: boolean;
+  /**
+   * Images the tool returned to the model (reference thumbnails from
+   * `image_search`, screenshots from draft verification). Shown to the user so
+   * they can inspect what the agent actually looked at.
+   */
+  toolResultImages?: Array<{ mimeType: string; data: string }>;
   /** Synthetic product-owned result resolved at render time. */
   toolResultCopyKey?: WorkbenchCopyKey;
   /** Event timestamps, so a card can report how long the call took. */
@@ -355,6 +367,14 @@ export interface WorkbenchFold {
   skillId: string | null;
   skillViolations: string[];
   plan: PlannedPage[];
+  workSteps: PlanStep[];
+  backgroundTasks: TaskProgress[];
+  permissionRequests: Array<{
+    requestId: string;
+    toolName: string;
+    reason: string;
+    riskLevel: string;
+  }>;
   pages: Record<number, BuiltPage>;
   chat: ChatNode[];
   /**
@@ -555,6 +575,8 @@ export interface WorkbenchState extends WorkbenchSessionState {
   applyEvents: (events: readonly WorkbenchEvent[]) => void;
   setAttached: (attached: boolean) => void;
   setReplaying: (replaying: boolean) => void;
+  setPermissionRequests: (requests: WorkbenchFold['permissionRequests']) => void;
+  removePermissionRequest: (requestId: string) => void;
   /** Atomically closes replay and records its stage-link navigation baseline. */
   finishReplay: () => void;
   setError: (error: string | null) => void;
@@ -649,6 +671,9 @@ export function createInitialSessionState(): WorkbenchSessionState {
     skillId: null,
     skillViolations: [],
     plan: [],
+    workSteps: [],
+    backgroundTasks: [],
+    permissionRequests: [],
     pages: {},
     chat: [],
     libraryRevision: 0,
@@ -787,6 +812,10 @@ function toolArgsOf(value: unknown): Record<string, unknown> | undefined {
  * is lost.
  */
 const RESULT_TEXT_LIMIT = 20_000;
+/** Keep tool-card previews bounded; the model still receives its own full set. */
+const RESULT_IMAGE_LIMIT = 8;
+const RESULT_IMAGE_MAX_BASE64 = 700_000;
+const RESULT_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 function resultText(result: unknown): Pick<ChatNode, 'toolResultText' | 'toolResultTruncated'> {
   const parts = (result as { content?: { type?: string; text?: string }[] })?.content ?? [];
@@ -797,6 +826,27 @@ function resultText(result: unknown): Pick<ChatNode, 'toolResultText' | 'toolRes
   return s.length > RESULT_TEXT_LIMIT
     ? { toolResultText: s.slice(0, RESULT_TEXT_LIMIT), toolResultTruncated: true }
     : { toolResultText: s };
+}
+
+/** Image parts a tool returned, validated and bounded for inline card previews. */
+export function resultImages(result: unknown): Pick<ChatNode, 'toolResultImages'> {
+  const parts =
+    (result as { content?: Array<{ type?: string; mimeType?: string; data?: string }> })?.content ??
+    [];
+  const images: Array<{ mimeType: string; data: string }> = [];
+  for (const part of parts) {
+    if (images.length >= RESULT_IMAGE_LIMIT) break;
+    if (part?.type !== 'image' || typeof part.data !== 'string') continue;
+    if (typeof part.mimeType !== 'string' || !RESULT_IMAGE_MIMES.has(part.mimeType)) continue;
+    if (
+      part.data.length === 0 ||
+      part.data.length > RESULT_IMAGE_MAX_BASE64 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(part.data)
+    )
+      continue;
+    images.push({ mimeType: part.mimeType, data: part.data });
+  }
+  return images.length ? { toolResultImages: images } : {};
 }
 
 /** The trace ring's bound per tool card — a memory cap, not a display decision. */
@@ -1062,6 +1112,35 @@ export function foldEvent(state: WorkbenchFold, event: WorkbenchEvent): Workbenc
   }
 
   switch (event.type) {
+    case 'permission_request': {
+      const request = (data ?? {}) as Record<string, unknown>;
+      if (typeof request.requestId !== 'string' || typeof request.toolName !== 'string') break;
+      const contract = request.contract && typeof request.contract === 'object'
+        ? request.contract as Record<string, unknown> : {};
+      const permission = contract.permission && typeof contract.permission === 'object'
+        ? contract.permission as Record<string, unknown> : {};
+      const nextRequests = state.permissionRequests.filter((item) => item.requestId !== request.requestId);
+      next.permissionRequests = [...nextRequests, {
+        requestId: request.requestId,
+        toolName: request.toolName,
+        reason: typeof permission.reason === 'string' ? permission.reason.slice(0, 300) : '',
+        riskLevel: typeof permission.riskLevel === 'string' ? permission.riskLevel : 'medium',
+      }];
+      break;
+    }
+    case 'permission_response':
+    case 'permission_decision': {
+      const requestId = typeof data.requestId === 'string' ? data.requestId : '';
+      if (requestId) next.permissionRequests = state.permissionRequests.filter((item) => item.requestId !== requestId);
+      break;
+    }
+    case 'subagent_task_state': {
+      const frame = taskProgressFrame(data);
+      if (!frame) break;
+      const tasks = state.backgroundTasks.filter((task) => task.taskId !== frame.taskId);
+      next.backgroundTasks = 'deleted' in frame ? tasks : [frame.task, ...tasks];
+      break;
+    }
     case 'session_start': {
       next.status = 'running';
       next.thinkingKey = null;
@@ -1112,6 +1191,7 @@ export function foldEvent(state: WorkbenchFold, event: WorkbenchEvent): Workbenc
     }
     case 'session_resumed': {
       next.status = 'running';
+      if (data.reason === SESSION_RESUME_REASONS.followUp) next.workSteps = [];
       // A follow-up-driven new run (continuous chat): the user's bubble is
       // already on the timeline from the `user_message` event and the header
       // carries the working state, so the run restart itself is not a row.
@@ -1661,6 +1741,9 @@ export function foldEvent(state: WorkbenchFold, event: WorkbenchEvent): Workbenc
       const ended = state.chat.find((n) => n.kind === 'tool' && n.toolCallId === id);
       if (ended?.toolName === 'generate_scene') next.generatingOrder = null;
       const result = data.result as { details?: unknown } | undefined;
+      if (!data.isError && (ended?.toolName ?? data.toolName) === 'todo_write') {
+        next.workSteps = progressSteps(result?.details) ?? state.workSteps;
+      }
       next.chat = state.chat.map((node) =>
         node.kind === 'tool' && node.toolCallId === id
           ? {
@@ -1668,6 +1751,7 @@ export function foldEvent(state: WorkbenchFold, event: WorkbenchEvent): Workbenc
               toolState: data.isError ? 'failed' : 'done',
               toolDetails: result?.details,
               ...resultText(data.result),
+              ...resultImages(data.result),
               toolEndedAt: event.ts,
               // The trace ring SURVIVES completion: it leaves the collapsed row
               // (the micro-window only renders while running) and stays
@@ -1831,6 +1915,7 @@ export function foldEvent(state: WorkbenchFold, event: WorkbenchEvent): Workbenc
       break;
     }
     case 'session_end': {
+      next.permissionRequests = [];
       const status = (data.status as SessionStatus) ?? 'succeeded';
       next.status = status;
       // Assigned on EVERY terminal end, not only the failure: a later clean
@@ -2083,6 +2168,11 @@ export const useWorkbenchStore = create<WorkbenchState>((set) => ({
   setPlaybackOn: (on) => set({ playbackOn: on }),
   setAttached: (attached) => set({ attached }),
   setReplaying: (replaying) => set({ replaying }),
+  setPermissionRequests: (permissionRequests) => set({ permissionRequests }),
+  removePermissionRequest: (requestId) =>
+    set((state) => ({
+      permissionRequests: state.permissionRequests.filter((item) => item.requestId !== requestId),
+    })),
   finishReplay: () =>
     set((state) => ({
       replaying: false,
@@ -2147,6 +2237,7 @@ export class WorkbenchApiError extends Error {
 export async function createWorkbenchSession(input: {
   prompt: string;
   skill?: string;
+  launchOptions?: string[];
   materials?: WorkbenchMaterial[];
   /**
    * Classrooms `@`-named on this first message. Only the launch composers use
@@ -2164,6 +2255,7 @@ export async function createWorkbenchSession(input: {
     body: JSON.stringify({
       prompt: input.prompt,
       ...(input.skill ? { skill: input.skill } : {}),
+      ...(input.launchOptions?.length ? { launchOptions: input.launchOptions } : {}),
       ...(input.courseRefs?.length ? { courseRefs: input.courseRefs } : {}),
       ...(input.stageId ? { stageId: input.stageId } : {}),
       ...(input.existingCourse ? { existingCourse: true } : {}),

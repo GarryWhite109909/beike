@@ -91,6 +91,7 @@ export interface UploadedDocument {
  * All details (topic, duration, style, etc.) should be included in the requirement text
  */
 export interface UserRequirements {
+  lessonReference?: string;
   requirement: string; // Single free-form text for all user input
   userNickname?: string; // Student nickname for personalization
   userBio?: string; // Student background for personalization
@@ -120,7 +121,14 @@ export interface WidgetOutline {
   diagramType?: 'flowchart' | 'mindmap' | 'hierarchy' | 'system'; // diagram
   language?: 'python' | 'javascript' | 'typescript' | 'java' | 'cpp'; // code
   gameType?: 'quiz' | 'puzzle' | 'strategy' | 'card' | 'action'; // game
-  visualizationType?: 'molecular' | 'solar' | 'anatomy' | 'geometry' | 'physics' | 'custom'; // visualization3d
+  visualizationType?:
+    | 'molecular'
+    | 'solar'
+    | 'anatomy'
+    | 'geometry'
+    | 'physics'
+    | 'apparatus'
+    | 'custom'; // visualization3d
   objects?: string[]; // visualization3d
   interactions?: string[]; // visualization3d
   procedureType?: 'repair' | 'assembly' | 'inspection' | 'operation' | 'custom'; // procedural-skill

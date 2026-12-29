@@ -1,5 +1,6 @@
 ---
 name: university-lesson-plan
+title: "高校教案设计"
 description: 面向高校教师的单次课程教案设计。把教材、讲义或教师目标整理为可审核的教案，必须包含学情、学习目标、重难点、课堂流程、板书或课件结构、课堂互动、作业和课后反思。优先引用用户提供的校本资料，标注需要教师确认的事实和教学判断。
 metadata:
   domain: higher-education

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The guide course: a short OpenMAIC course about OpenMAIC, put into every
+ * The guide course: a short product tour, put into every
  * owner's library the first time their library loads, as an ordinary course
  * of theirs. From then on it is just their course: they can learn it, edit it,
  * ask the agent to change it, or delete it.
@@ -96,7 +96,7 @@ const SETTLED_KEY = 'openmaic:workspace:guide-course-seeded';
 const LOCK = 'openmaic:guide-course-seed';
 let inFlight: Promise<SeedOutcome> | null = null;
 
-export type SeedOutcome = 'created' | 'present' | 'settled' | 'off' | 'retry';
+export type SeedOutcome = 'created' | 'present' | 'refreshed' | 'settled' | 'off' | 'retry';
 
 /**
  * Put the guide course into this owner's library if it was never there.
@@ -128,17 +128,53 @@ async function seed(
     return 'retry';
   }
   const id = guideCourseIdFor(learnerKey);
-  if (readSettled().includes(id)) return 'settled';
   // Another copy of the current generation (a claimed anonymous one) is this
   // library's guide course. Only the current generation counts, so a copy of
   // an older one neither stops the new seed nor marks it settled.
-  if (findGuideCourse(courses)) {
+  const existingGuideId = findGuideCourse(courses);
+  if (existingGuideId) {
+    if (existingGuideId === id && (await refreshLegacyGuide(src, id))) {
+      rememberSettled(id);
+      return 'refreshed';
+    }
     rememberSettled(id);
     return 'settled';
   }
+  if (readSettled().includes(id)) return 'settled';
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   const run = () => write(src, id);
   return locks ? locks.request(LOCK, run) : run();
+}
+
+async function refreshLegacyGuide(src: string, id: string): Promise<boolean> {
+  try {
+    const locale = guideCourseLocale(i18n.language);
+    let response = await fetch(src.replace('{locale}', locale), { cache: 'no-cache' });
+    if (response.status === 404 && locale !== 'en')
+      response = await fetch(src.replace('{locale}', 'en'), { cache: 'no-cache' });
+    if (!response.ok) return false;
+    const replacement = toGuideCourseDocument(await response.json(), id, Date.now());
+    if (!replacement) return false;
+    let refreshed = false;
+    await mutateDocument(id, async (existing, store) => {
+      const name = existing?.stage.name ?? '';
+      // This course id belongs to the seeded guide. Match the original title
+      // exactly so a teacher's renamed or edited copy is never replaced.
+      if (
+        existing &&
+        name === replacement.stage.name &&
+        existing.stage.createdAt === 1793880000000 &&
+        existing.stage.updatedAt === existing.stage.createdAt
+      ) {
+        await store.saveDocument(replacement);
+        refreshed = true;
+      }
+    });
+    return refreshed;
+  } catch {
+    // Keep the existing course if the optional seed refresh cannot complete.
+    return false;
+  }
 }
 
 async function write(src: string, id: string): Promise<SeedOutcome> {

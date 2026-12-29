@@ -9,10 +9,17 @@
  */
 
 import { proxyFetch } from '@/lib/server/proxy-fetch';
-import type { WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
+import type { WebSearchFreshness, WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
 import { normalizeWebSearchQuery } from './utils';
 
 const BRAVE_DEFAULT_BASE_URL = 'https://search.brave.com';
+/** Brave freshness tokens shared by the API `freshness` and web `tf` parameters. */
+const BRAVE_FRESHNESS: Record<WebSearchFreshness, string> = {
+  day: 'pd',
+  week: 'pw',
+  month: 'pm',
+  year: 'py',
+};
 
 /** Longest upstream error body we will echo back verbatim. */
 const BRAVE_MAX_ERROR_DETAIL = 200;
@@ -25,11 +32,16 @@ const BRAVE_HEADERS: Record<string, string> = {
   'Accept-Language': 'en-US,en;q=0.9',
 };
 
-function buildBraveSearchUrl(query: string, baseUrl?: string): string {
+function buildBraveSearchUrl(
+  query: string,
+  baseUrl?: string,
+  freshness?: WebSearchFreshness,
+): string {
   const trimmed = (baseUrl || BRAVE_DEFAULT_BASE_URL).replace(/\/+$/, '');
   const endpoint = trimmed.endsWith('/search') ? trimmed : `${trimmed}/search`;
   const url = new URL(endpoint);
   url.searchParams.set('q', query);
+  if (freshness) url.searchParams.set('tf', BRAVE_FRESHNESS[freshness]);
   return url.toString();
 }
 
@@ -169,11 +181,13 @@ async function searchWithBraveApi(
   query: string,
   apiKey: string,
   maxResults: number,
+  freshness?: WebSearchFreshness,
   signal?: AbortSignal,
 ): Promise<WebSearchSource[]> {
   const url = new URL('/res/v1/web/search', BRAVE_API_BASE_URL);
   url.searchParams.set('q', query);
   url.searchParams.set('count', String(Math.min(maxResults, 20)));
+  if (freshness) url.searchParams.set('freshness', BRAVE_FRESHNESS[freshness]);
 
   const res = await proxyFetch(url.toString(), {
     method: 'GET',
@@ -217,9 +231,10 @@ async function searchWithBraveScrape(
   query: string,
   maxResults: number,
   baseUrl?: string,
+  freshness?: WebSearchFreshness,
   signal?: AbortSignal,
 ): Promise<WebSearchSource[]> {
-  const res = await proxyFetch(buildBraveSearchUrl(query, baseUrl), {
+  const res = await proxyFetch(buildBraveSearchUrl(query, baseUrl, freshness), {
     method: 'GET',
     headers: BRAVE_HEADERS,
     ...(signal ? { signal } : {}),
@@ -238,16 +253,17 @@ export async function searchWithBrave(params: {
   query: string;
   apiKey?: string;
   maxResults?: number;
+  freshness?: WebSearchFreshness;
   baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
-  const { query: rawQuery, apiKey, maxResults = 5, baseUrl, signal } = params;
+  const { query: rawQuery, apiKey, maxResults = 5, freshness, baseUrl, signal } = params;
   const query = normalizeWebSearchQuery(rawQuery);
   const startedAt = Date.now();
 
   const sources = apiKey
-    ? await searchWithBraveApi(query, apiKey, maxResults, signal)
-    : await searchWithBraveScrape(query, maxResults, baseUrl, signal);
+    ? await searchWithBraveApi(query, apiKey, maxResults, freshness, signal)
+    : await searchWithBraveScrape(query, maxResults, baseUrl, freshness, signal);
 
   return {
     answer: '',

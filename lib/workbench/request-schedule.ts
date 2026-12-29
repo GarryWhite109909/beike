@@ -73,7 +73,7 @@ export const REQUEST_SCENES = [
 
 export type RequestSceneId = (typeof REQUEST_SCENES)[number];
 
-const SEARCH_TOOLS = new Set(['web_search', 'fetch_url']);
+const SEARCH_TOOLS = new Set(['web_search', 'image_search', 'fetch_url']);
 const ASSEMBLY_TOOLS = new Set([
   'create_stage',
   'rename_stage',

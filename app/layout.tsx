@@ -14,12 +14,13 @@ import { Toaster } from '@/components/ui/sonner';
 import { AgentRegistryInit } from '@/components/agent-registry-init';
 import { ModelSettingsInit } from '@/components/model-settings-init';
 import { StorageHealthNotice } from '@/components/storage-health-notice';
+import { DeliverableLinkBridge } from '@/components/deliverable-link-bridge';
 import { AccessCodeGuard } from '@/components/access-code-guard';
-import { WorkbenchShellExtensionsProvider } from '@/lib/workbench/shell-extensions';
 import { loadLocaleResource } from '@/lib/i18n/load-resource';
 import { LOCALE_COOKIE, resolveRequestLocale } from '@/lib/i18n/resolve-locale';
 import { isExporterSdkEnabled } from '@/lib/config/feature-flags';
 import { ExporterSdkProvider } from '@/lib/export/exporter-sdk-provider';
+import { SchoolWorkbenchExtensions } from '@/components/educator/SchoolWorkbenchExtensions';
 
 // The UI font is loaded from @fontsource's stylesheet rather than next/font,
 // because only the stylesheet carries the per-subset `unicode-range`
@@ -56,9 +57,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: '知序教研 · 高校教师工作台',
-  description: '面向高校教师的 AI 备课、课堂设计与教学资料工作台。',
-  icons: { icon: '/icon.svg' },
+  title: '知序教研 · AI 备课工作台',
+  description: '教师备课、解题、试讲和研习课例的互动工作台。',
+  icons: { icon: '/zhixu-mark.svg' },
 };
 
 export default async function RootLayout({
@@ -94,16 +95,17 @@ export default async function RootLayout({
                   deployment that adds rail entries, account menu items or an
                   account summary provides them here (see
                   `lib/workbench/shell-extensions.tsx`). */}
-              <WorkbenchShellExtensionsProvider>
+              <SchoolWorkbenchExtensions>
                 <ExporterSdkProvider enabled={isExporterSdkEnabled()}>
                   <AccessCodeGuard>{children}</AccessCodeGuard>
                 </ExporterSdkProvider>
-              </WorkbenchShellExtensionsProvider>
+              </SchoolWorkbenchExtensions>
               <Toaster position="top-center" />
               {/* After the Toaster: this one raises a toast on mount when
                 persistence is already broken, and a toast raised before its
                 host exists has nowhere to go. */}
               <StorageHealthNotice />
+              <DeliverableLinkBridge />
             </I18nProvider>
           </ThemeProvider>
         </AdaptiveProvider>

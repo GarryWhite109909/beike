@@ -117,7 +117,9 @@ it('runs the 3D listener with scene-local state and the platform message fields'
     setTimeout: () => {},
   });
   runInContext(
-    `const window = {
+    `const parentFrame = { name: 'classroom' };
+     const window = {
+       parent: parentFrame,
        addEventListener(type, listener) { this[type] = listener; }
      };
      function initScene() {
@@ -132,15 +134,20 @@ it('runs the 3D listener with scene-local state and the platform message fields'
        ${listener}
      }
      initScene();
-     window.message({ data: { type: 'SET_WIDGET_STATE', state: { cameraPosition: [1, 2, 3], scale: 2 } } });
-     window.message({ data: { type: 'HIGHLIGHT_ELEMENT', target: '#earth' } });
-     window.message({ data: { type: 'HIGHLIGHT_ELEMENT', target: '#canvas-container' } });
-     window.message({ data: { type: 'ANNOTATE_ELEMENT', target: '#canvas-container', content: 'Orbit' } });
-     window.message({ data: { type: 'REVEAL_ELEMENT', target: '#canvas-container' } });`,
+     const from = window.parent;
+     window.message({ data: { type: 'SET_WIDGET_STATE', state: { cameraPosition: [1, 2, 3], scale: 2 } }, source: from });
+     window.message({ data: { type: 'HIGHLIGHT_ELEMENT', target: '#earth' }, source: from });
+     window.message({ data: { type: 'HIGHLIGHT_ELEMENT', target: '#canvas-container' }, source: from });
+     window.message({ data: { type: 'ANNOTATE_ELEMENT', target: '#canvas-container', content: 'Orbit' }, source: from });
+     window.message({ data: { type: 'REVEAL_ELEMENT', target: '#canvas-container' }, source: from });
+     // A message from anywhere but the classroom frame must change nothing.
+     window.message({ data: { type: 'SET_WIDGET_STATE', state: { cameraPosition: [9, 9, 9], scale: 9 } }, source: { name: 'stranger' } });`,
     context,
   );
   expect(setPosition).toHaveBeenCalledWith(1, 2, 3);
+  expect(setPosition).toHaveBeenCalledTimes(1);
   expect(setScale).toHaveBeenCalledWith(2);
+  expect(setScale).toHaveBeenCalledTimes(1);
   expect(updateControls).toHaveBeenCalledOnce();
   expect(render).toHaveBeenCalledTimes(2);
   expect(setEmissive).toHaveBeenCalledWith(0xffff00);

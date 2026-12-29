@@ -1,4 +1,5 @@
 import { qrPngDataUrl } from '@/lib/export/qr-png';
+import { DEFAULT_BRAND } from '@/lib/brand/brand-config';
 import { ellipsizeShareText, wrapShareText } from './report-share-text';
 import {
   reportShareCampaign,
@@ -37,7 +38,7 @@ export async function renderReportShareImage(
   const printedDestination = destination ? reportShareDisplayUrl(destination) : '';
   const background = reportShareCampaign.backgrounds[theme];
   const [logo, qr, artwork] = await Promise.all([
-    loadImage('/openmaic-share-logo.png'),
+    loadImage(DEFAULT_BRAND.logoSrc),
     destination ? qrPngDataUrl(destination).then(loadImage) : null,
     background ? loadImage(background) : null,
   ]);
@@ -188,7 +189,10 @@ export async function renderReportShareImage(
       color,
     );
   }
-  // Use the supplied official wordmark intact; no platform-font imitation.
+  if (dark) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(52, 44, 288, 110);
+  }
   ctx.drawImage(logo, 64, 56, 344, 344 * (logo.naturalHeight / logo.naturalWidth));
   // A compact party-popper illustration uses vectors instead of emoji fonts.
   ctx.save();

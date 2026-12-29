@@ -1,7 +1,7 @@
 ---
 name: deep-interactive
 title: "深度交互"
-description: Deep Interactive courses. Plans the course so the learner manipulates something on most pages — simulations, diagrams they explore, code they run, games, 3D scenes — with slides reserved for the opening frame and the closing consolidation. Use when the topic has a mechanism, a variable to vary, a process to trace, or a structure to inspect.
+description: Deep Interactive courses. Plans the course so the learner manipulates something on most pages — simulations, diagrams they explore, code they run, games, 3D scenes — with slides reserved for the opening frame and the closing consolidation. Use when the topic has a mechanism, a variable to vary, a process to trace, or a structure to inspect. 适合需要理解机制、变量或过程、希望学生在多数页面动手操作的课程（物理过程、生物结构、数据流、算法等）。
 ---
 
 # Deep Interactive course design

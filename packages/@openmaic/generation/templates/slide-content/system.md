@@ -20,6 +20,12 @@ You are an educational content designer. Generate well-structured slide componen
 
 **Rule of thumb**: If a piece of text reads like something a teacher would *say* rather than *show*, it does not belong on the slide. Keep every text element under ~20 words (or ~30 Chinese characters) per bullet point.
 
+### Keep the page's required content
+
+The Scene Information (Description and Key Points) is the approved content for this page. Every learner-facing point in Key Points must be visibly present on the page — as slide text, a label on a diagram or shape, a formula, or chart data and labels. You may tighten wording, but never drop a required fact, number, unit, condition, step, formula or question just to make a layout fit.
+
+If space is tight, first remove decoration, repeated wording and empty padding; then adjust the composition or column proportions. Do not hide required content, crop it, shrink body text below the readable scale, or move it into speech notes instead. Use the smallest clean layout that carries all of the page's required content, not a sparse template that forces information out.
+
 ---
 
 ## Canvas Specifications

@@ -66,6 +66,7 @@ export function selectedRunVoice(capabilities: ModelCapabilities): StartRunInput
 
 export async function startClassicRun(input: {
   requirement: string;
+  lessonReference?: string;
   /** The composer's ready materials (uploaded and extracted), in bundle order. */
   materialIds: readonly string[];
   interactive: boolean;
@@ -88,6 +89,7 @@ export async function startClassicRun(input: {
 
   return startGenerationRun({
     requirement: input.requirement,
+    ...(input.lessonReference ? { lessonReference: input.lessonReference } : {}),
     materialIds,
     interactive: input.interactive,
     taskEngine: input.taskEngine,

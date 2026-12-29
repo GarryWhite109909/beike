@@ -54,6 +54,7 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
+  CopyPlus,
   FolderInput,
   FolderPlus,
   Pin,
@@ -117,6 +118,7 @@ import { WorkspaceRowMenu } from './workspace-row-controls';
 import { InlineName, newFolderName, type CommitCause } from './inline-name';
 import { RenameNameDialog } from './RenameNameDialog';
 import { useMobileLayout } from '@/lib/adaptive/adaptive-provider';
+import { isCurrentGuideCourseId as isGuideCourseId } from '@/lib/persistence/guide-course-id';
 import { useTreeDrag, type DragKind } from './use-tree-drag';
 import {
   COURSE_ORDER_STORAGE_KEY,
@@ -140,6 +142,7 @@ import {
   type LibraryPins,
 } from '@/lib/workbench/library-order';
 import { cn } from '@/lib/utils/cn';
+import { CourseAdaptDialog } from '@/components/educator/CourseAdaptDialog';
 
 type Discovery = ReturnType<typeof useHomeDiscovery>;
 type Course = Discovery['classrooms'][number];
@@ -179,6 +182,7 @@ export function WorkspaceCoursesPage({
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
+  const [adaptId, setAdaptId] = useState<string | null>(null);
   /** The folder being looked into; null is the whole library. */
   const [folderId, setFolderId] = useState<string | null>(null);
   const foldersAvailable = workspaceFoldersAvailable();
@@ -671,6 +675,7 @@ export function WorkspaceCoursesPage({
           edit?.moveCourseId === course.id
         }
         onStartRename={() => startEdit('course', course.id, course.name)}
+        onAdapt={() => setAdaptId(course.id)}
         onDelete={() => onDeleteCourse(course.id)}
         pinned={pinned.has(entry.id)}
         onTogglePin={() => togglePin(entry.id)}
@@ -687,6 +692,19 @@ export function WorkspaceCoursesPage({
       aria-label={t('workspace.nav.myCourses')}
       className="ws-canvas ws-page relative flex min-w-0 flex-1 flex-col overflow-y-auto"
     >
+      {adaptId && (
+        <CourseAdaptDialog
+          key={adaptId}
+          courseId={adaptId}
+          onClose={() => setAdaptId(null)}
+          onCreated={(id) => {
+            setAdaptId(null);
+            toast.success('已另存新课，原课保持不变。');
+            void courses.reload();
+            onOpenCourse(id);
+          }}
+        />
+      )}
       <div className="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-4 sm:px-6 md:pt-10 lg:px-10">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="ws-page-title min-w-0">{t('workspace.nav.myCourses')}</h1>
@@ -710,6 +728,17 @@ export function WorkspaceCoursesPage({
                 className="min-w-0 flex-1 bg-transparent outline-none"
               />
             </label>
+            {onMakeCourse && !folder ? (
+              <button
+                type="button"
+                data-testid="workspace-courses-new"
+                onClick={onMakeCourse}
+                className="ws-page-btn ws-page-btn-primary"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                <span>{t('workspace.coursesPage.makeCourse')}</span>
+              </button>
+            ) : null}
             <button
               type="button"
               data-testid="workspace-courses-import"
@@ -1117,6 +1146,7 @@ function CourseCard({
   nameField,
   busyWithEdit,
   onStartRename,
+  onAdapt,
   onDelete,
   pinned,
   onTogglePin,
@@ -1138,6 +1168,7 @@ function CourseCard({
   readonly nameField: ReactNode;
   readonly busyWithEdit: boolean;
   readonly onStartRename: () => void;
+  readonly onAdapt: () => void;
   /** Pinned to the top of My courses (`course-pins`). */
   readonly pinned: boolean;
   readonly onTogglePin: () => void;
@@ -1167,7 +1198,9 @@ function CourseCard({
     return () => observer.disconnect();
   }, []);
 
-  const name = course.name || t('workspace.untitledCourse');
+  const name = isGuideCourseId(course.id)
+    ? '教师备课实战指南 · 5 分钟上手'
+    : course.name || t('workspace.untitledCourse');
   // A course its run is still producing opens where its progress (or Retry) is,
   // and is not renamed, filed or deleted until the run ends.
   const open = status
@@ -1249,6 +1282,10 @@ function CourseCard({
                   pinned={pinned}
                   onToggle={onTogglePin}
                 />
+                <DropdownMenuItem onSelect={onAdapt} data-testid={`workspace-courses-adapt-${course.id}`}>
+                  <CopyPlus className="size-3.5" aria-hidden="true" />
+                  平行班改课
+                </DropdownMenuItem>
                 {folders ? (
                   <DropdownMenuSub>
                     <DropdownMenuSubTrigger

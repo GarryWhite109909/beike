@@ -2,29 +2,20 @@
 
 /**
  * The workspace's resting surface: the product lockup, the composer, and the
- * featured feed under it.
+ * feed under it.
  *
- * The surface is one continuous column with a hinge in it. Lockup and composer
- * are centred in the first viewport with nothing beside them; the discover feed
- * follows, lifted just far enough that its section head and the top of its
- * first card row cross the fold. Packing the whole feed into the first screen
- * was an earlier round, and it made the front door of the product read as a
- * page with a search box at the top rather than as an invitation to type;
- * banishing it a full screen down was the round after that, and it made the
- * feed read as an unrelated second page. The overlap is the middle answer.
+ * The lockup and the composer are the first screen. The feed — the category
+ * chips and the cards under them — belongs to the composer, which renders it
+ * from the same task data that primes the composer when a category is chosen
+ * (see `ProLaunchPanel`); this file is the column they sit in.
  *
  * It fills the main column only when nothing is open — a conversation or a
  * course takes its place, because a home page behind a working session is a
  * page nobody reads. Discovery runs in `discover-only` mode: folders, courses
  * and sessions are managed in the navigation tree, never twice on one screen.
  *
- * The hero is the CLASSIC home's hero, not a composed one: the horizontal
- * logo, the tagline and the GitHub link, sized for a column that is narrower
- * than a full page but not shrunk out of the page's weight class.
- *
  * Under the composer, a host may add a section of its own (a featured-course
- * strip, say) through `WorkbenchShellExtensions.homeSection`. Upstream has no
- * feed of other people's courses, so by default nothing follows the composer.
+ * strip, say) through `WorkbenchShellExtensions.homeSection`.
  */
 
 import { useI18n } from '@/lib/hooks/use-i18n';
@@ -60,7 +51,7 @@ export function WorkspaceHome({
   readonly promptSeed?: PromptSeed | null;
   readonly onPromptSeedConsumed?: (key: number) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const brand = useBrand();
   const isDesktop = useIsDesktop();
   const { homeSection } = useWorkbenchShellExtensions();
@@ -71,101 +62,64 @@ export function WorkspaceHome({
       aria-label={t('workspace.homeAria')}
       className="ws-canvas relative flex min-w-0 flex-1 flex-col overflow-y-auto"
     >
-      {/* One column, not two. The discover feed used to run to 1180px under a
-          720px composer — 230px of extra card on each side, which is what made
-          the page bottom-heavy however the hero was sized. The outer column is
-          now 980px (900px of content at `lg`), the composer 760px inside it,
-          so the feed breathes 70px per side rather than a third of a screen. */}
-      <div className="mx-auto w-full max-w-[980px] px-5 pb-24 sm:px-8 lg:px-10">
-        {/* Beat zero, and the rule the whole surface hangs on: hero + composer
-            own the first screen and sit optically centred in it, the way a
-            product whose front door is a text field should. This block stays
-            one viewport tall (`.ws-home-first`) whatever the feed under it
-            does — the feed rises INTO the fold with a negative margin of its
-            own, so the centring here is never renegotiated. */}
+      <div className="wsc-home">
         <section
-          className="ws-home-first relative mx-auto w-full max-w-[760px]"
+          className="wsc-hero ws-enter ws-d1"
+          data-teaching={locale === 'zh-CN' || undefined}
           data-testid="pro-workspace-first-screen"
         >
-          {/* Beat one: the lockup. */}
-          <div className="ws-enter ws-d1 flex flex-col items-center">
-            <div className="relative w-fit" data-testid="pro-workspace-hero-lockup">
-              {isDesktop && !brand.logoHasWordmark ? (
-                // A brand whose mark carries no wordmark gets the product name
-                // beside it, exactly as the classic hero does.
-                <div className="flex items-center gap-3">
-                  <img src={brand.markSrc} alt={brand.productName} className="size-11 md:size-14" />
-                  <span
-                    className="text-xl font-semibold tracking-tight md:text-2xl"
-                    style={{ color: brand.themeColor }}
-                  >
-                    {brand.productName}
-                  </span>
-                </div>
-              ) : (
-                <img
-                  src={brand.logoSrc}
-                  alt={brand.productName}
-                  data-testid="pro-workspace-hero-logo"
-                  className="ws-hero-logo ws-wordmark"
-                />
-              )}
-            </div>
-
-            <div className="mt-3.5 flex flex-col items-center justify-center gap-3 md:flex-row md:flex-wrap">
-              <p
-                className="ws-tagline text-center md:text-start"
-                data-testid="pro-workspace-hero-tagline"
-              >
-                {t('home.slogan')}
-              </p>
-            </div>
+          <div className="relative w-fit" data-testid="pro-workspace-hero-lockup">
+            {locale === 'zh-CN' ? (
+              <h1 className="teacher-title">
+                <img src={brand.markSrc} alt="" />
+                {brand.productName}
+              </h1>
+            ) : isDesktop && !brand.logoHasWordmark ? (
+              // A brand whose mark carries no wordmark gets the product name
+              // beside it, exactly as the classic hero does.
+              <div className="flex items-center gap-3">
+                <img src={brand.markSrc} alt={brand.productName} className="size-11 md:size-14" />
+                <span
+                  className="text-xl font-semibold tracking-tight md:text-2xl"
+                  style={{ color: brand.themeColor }}
+                >
+                  {brand.productName}
+                </span>
+              </div>
+            ) : (
+              <img
+                src={brand.logoSrc}
+                alt={brand.productName}
+                data-testid="pro-workspace-hero-logo"
+                className="ws-hero-logo ws-wordmark"
+              />
+            )}
           </div>
 
-          {/* Beat two: the composer, the one object on this page with real
-              craft spent on it. It gets the larger gap of the two, because the
-              gap is what says which of them the page is actually about. It
-              also leaves room for a failed attachment's popover, which rises
-              about 34px above the composer, to clear the tagline. */}
-          <div className="ws-home-composer ws-enter ws-d2 mt-11">
-            <ProLaunchPanel
-              autoFocus
-              focusSignal={composerReset}
-              variant="workspace"
-              courseOptions={courseOptions}
-              onSessionCreated={onOpenSession}
-              onSessionCreatedAfterLeaving={onOpenSessionAfterLeaving}
-              materialSeed={materialSeed}
-              onMaterialSeedConsumed={onMaterialSeedConsumed}
-              promptSeed={promptSeed}
-              onPromptSeedConsumed={onPromptSeedConsumed}
-            />
-          </div>
+          <p className="wsc-tagline" data-testid="pro-workspace-hero-tagline">
+            {locale === 'zh-CN' ? '今天想完成什么？' : t('home.slogan')}
+          </p>
         </section>
 
-        {/* The featured feed. It no longer waits below the fold: `.ws-featured`
-            carries a negative margin that lifts its head — and a slice of the
-            first card row — over the fold, so the composer's screen ends by
-            showing what the rest of the surface is rather than by pointing at
-            it. The first screen's own box is untouched, so the lockup and the
-            composer sit exactly where they sat.
+        <ProLaunchPanel
+          autoFocus
+          focusSignal={composerReset}
+          variant="workspace"
+          courseOptions={courseOptions}
+          onSessionCreated={onOpenSession}
+          onSessionCreatedAfterLeaving={onOpenSessionAfterLeaving}
+          materialSeed={materialSeed}
+          onMaterialSeedConsumed={onMaterialSeedConsumed}
+          promptSeed={promptSeed}
+          onPromptSeedConsumed={onPromptSeedConsumed}
+        />
 
-            No entrance animation here. It used to rise on a 260ms delay as the
-            third beat of the load; the head is now on screen at rest, and a
-            section that animates in under a composer the user is typing into
-            is a distraction with a delay on it. */}
-        <section
-          data-testid="pro-workspace-featured"
-          className="ws-featured flex w-full flex-col items-center [&>div]:mt-0"
-        >
-          {homeSection ? (
-            <div className="w-full" data-testid="pro-workspace-host-section">
-              {homeSection}
-            </div>
-          ) : null}
-        </section>
+        {homeSection ? (
+          <section data-testid="pro-workspace-featured" className="wsc-feed">
+            {homeSection}
+          </section>
+        ) : null}
       </div>
     </main>
   );
 }
-

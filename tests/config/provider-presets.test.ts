@@ -171,6 +171,10 @@ it('lets any token plan declare a fetch provider and endpoint', () => {
 });
 
 it('shares one DeepSeek account across chat, search and fetch without recommending tool assignments', () => {
+  expect(presetModels(getProviderPreset('deepseek')!, 'chat').map((model) => model.id)).toEqual([
+    'deepseek-flash',
+    'deepseek-v4-pro',
+  ]);
   expect(getProviderPreset('deepseek')?.capabilities).toEqual({
     chat: { registryId: 'deepseek' },
     webSearch: { registryId: 'deepseek' },

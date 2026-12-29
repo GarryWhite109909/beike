@@ -144,7 +144,7 @@ vi.mock('@/lib/server/agent-runtime/skills', async (importActual) => {
   const actual = await importActual<typeof import('@/lib/server/agent-runtime/skills')>();
   return {
     ...actual,
-    listSkills: vi.fn(async () => []),
+    listSkills: vi.fn(async () => [await actual.findSkill('stage-design')]),
     findSkill: vi.fn(async () => null),
   };
 });
@@ -176,7 +176,7 @@ function makeMeta(overrides: Partial<ClaimedAgentSession> = {}): ClaimedAgentSes
   return {
     id: SESSION_ID,
     ownerId: 'owner-1',
-    prompt: 'Help me',
+    prompt: '/stage-design Create a classroom with narration',
     stageId: 'stage-1',
     existingCourse: false,
     status: 'running',
@@ -316,14 +316,21 @@ describe('voice tool runner registration', () => {
 
     expect(options.tools.map((tool) => tool.name)).toEqual([
       'ask_user',
+      'publish_file',
+      'inspect_file',
+      'revise_file',
+      'workspace_file',
+      'image_search',
       'create_skill',
       'read_skill',
       'patch_skill',
+      'read',
       'fetch_url',
       'generate_scene',
       'list_scenes',
       'generate_actions',
       'duplicate_scene',
+      'audit_slide_layout',
       'import_pptx',
       'generate_tts',
       'edit_deck',
@@ -359,6 +366,11 @@ describe('voice tool runner registration', () => {
     expect([...(options.allowedToolNames ?? [])].sort()).toEqual(
       [
         'ask_user',
+        'publish_file',
+        'inspect_file',
+        'revise_file',
+        'read',
+        'audit_slide_layout',
         'clip_audio',
         'create_folder',
         'create_material_folder',
@@ -372,6 +384,7 @@ describe('voice tool runner registration', () => {
         'generate_scene',
         'generate_tts',
         'grep_stage',
+        'image_search',
         'import_pptx',
         'list_folder_stages',
         'list_material_folders',
@@ -398,6 +411,7 @@ describe('voice tool runner registration', () => {
         'set_roster',
         'use_material_media',
         'wait_for_materials',
+        'workspace_file',
       ].sort(),
     );
     expect(options.systemPrompt).toContain('set_roster');
@@ -413,14 +427,21 @@ describe('voice tool runner registration', () => {
 
     expect(options.tools.map((tool) => tool.name)).toEqual([
       'ask_user',
+      'publish_file',
+      'inspect_file',
+      'revise_file',
+      'workspace_file',
+      'image_search',
       'create_skill',
       'read_skill',
       'patch_skill',
+      'read',
       'fetch_url',
       'generate_scene',
       'list_scenes',
       'generate_actions',
       'duplicate_scene',
+      'audit_slide_layout',
       'import_pptx',
       'edit_deck',
       'use_material_media',
@@ -454,6 +475,11 @@ describe('voice tool runner registration', () => {
     expect([...(options.allowedToolNames ?? [])].sort()).toEqual(
       [
         'ask_user',
+        'publish_file',
+        'inspect_file',
+        'revise_file',
+        'read',
+        'audit_slide_layout',
         'clip_audio',
         'create_folder',
         'create_material_folder',
@@ -466,6 +492,7 @@ describe('voice tool runner registration', () => {
         'generate_actions',
         'generate_scene',
         'grep_stage',
+        'image_search',
         'import_pptx',
         'list_folder_stages',
         'list_material_folders',
@@ -491,11 +518,12 @@ describe('voice tool runner registration', () => {
         'set_roster',
         'use_material_media',
         'wait_for_materials',
+        'workspace_file',
       ].sort(),
     );
     expect(options.systemPrompt).not.toContain('register_voice the returned clipId');
     expect(options.systemPrompt).not.toContain('no voice registration backend');
-    // Roster guidance is always present (the roster tools are always registered).
+    // The explicitly requested classroom includes roster guidance even without TTS.
     expect(options.systemPrompt).toContain('list_voices');
     expect(options.systemPrompt).toContain('set_roster');
   });

@@ -7,7 +7,8 @@
  */
 
 import { proxyFetch } from '@/lib/server/proxy-fetch';
-import type { WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
+import type { WebSearchFreshness, WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
+import { freshnessStartDate } from './freshness';
 import { normalizeWebSearchQuery } from './utils';
 
 const EXA_DEFAULT_BASE_URL = 'https://api.exa.ai';
@@ -50,10 +51,11 @@ export async function searchWithExa(params: {
   query: string;
   apiKey: string;
   maxResults?: number;
+  freshness?: WebSearchFreshness;
   baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
-  const { query: rawQuery, apiKey, maxResults = 5, baseUrl, signal } = params;
+  const { query: rawQuery, apiKey, maxResults = 5, freshness, baseUrl, signal } = params;
   const query = normalizeWebSearchQuery(rawQuery);
   const numResults = Math.max(1, Math.min(maxResults, 100));
   const startedAt = Date.now();
@@ -69,6 +71,7 @@ export async function searchWithExa(params: {
       type: 'auto',
       numResults,
       contents: { highlights: true },
+      ...(freshness ? { startPublishedDate: freshnessStartDate(freshness) } : {}),
     }),
     ...(signal ? { signal } : {}),
   });

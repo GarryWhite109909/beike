@@ -1,6 +1,8 @@
 ---
 name: slide-dsl
 title: "页面数据结构"
+metadata:
+  role: supplemental
 description: Field-level reference for the OpenMAIC slide canvas DSL — canvas geometry, background, theme, z-order, JSON Pointer patching with read_stage and patch_stage, closed structure-schema validation, core element fields (text, shape, image, line, latex), raw prose HTML/CSS rendering rules, and on-demand references for specialized elements (chart, table, code, video, audio) and PPTX export parity. Nothing filters markup or normalizes values; the structure schema is the only write gate. Load before patching unfamiliar slide fields, after a rejected patch, or when an accepted edit produces no visible change. This is a field reference and not a procedure — page-clone and pro-editing govern edit workflows, and slide-craft governs visual design.
 ---
 

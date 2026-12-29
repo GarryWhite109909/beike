@@ -1,6 +1,8 @@
 ---
 name: page-clone
 title: "页面克隆"
+metadata:
+  role: supplemental
 description: Building one page that looks like a page the course already has — copy the model page with `duplicate_scene`, then rewrite the copy's words with one `patch_stage` op per content slot. Use when a new page has to inherit an existing page's design, whether the model page came from an imported deck or the course wrote it earlier. Not for revising a page that is already the page you want (that is `pro-editing`), and not for the course-level work of cataloguing layouts and assigning one per outline entry (that is `style-clone`).
 ---
 
@@ -135,9 +137,14 @@ where they buy something: the **first page you clone from a given model page**,
 and any later clone whose text is visibly longer than what it replaced. Skip it
 otherwise; previews cost calls. If a page overflows, load `pro-editing` and
    converge inside its budget of two preview rounds — shorten text first, and set a
-box only when the text is already tight. If two rounds have not converged, move the
-content to a roomier layout or name the page to the user. Do not ship a page with
-text running off it.
+   box only when the text is already tight. If two rounds have not converged, move the
+   content to a roomier layout or name the page to the user. Do not ship a page with
+   text running off it.
+
+After rewriting the copy, call `audit_slide_layout {stageId, sceneId}` once:
+longer replacement text can break the model page's text-box budget even when
+the boxes were not touched. Fix real findings and re-run it before spending a
+render preview.
 
 ## Finish the page
 

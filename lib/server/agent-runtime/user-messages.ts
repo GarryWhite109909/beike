@@ -159,6 +159,7 @@ export async function readAgentMessageLog(
         delivery: String(data.delivery ?? ''),
         materials: Array.isArray(data.materials) ? data.materials : [],
         ...(Array.isArray(data.elementRefs) ? { elementRefs: data.elementRefs } : {}),
+        ...(Array.isArray(data.launchOptions) ? { launchOptions: data.launchOptions } : {}),
         ...(Array.isArray(data.courseRefs) ? { courseRefs: data.courseRefs } : {}),
         ...(typeof data.locale === 'string' && data.locale ? { locale: data.locale } : {}),
       });

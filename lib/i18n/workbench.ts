@@ -27,6 +27,36 @@ import workbenchViVN from './workbench-locales/vi-VN.json' with { type: 'json' }
 import workbenchZhTW from './workbench-locales/zh-TW.json' with { type: 'json' };
 
 export const workbenchEn = {
+  permission: {
+    title: 'Approval needed',
+    description: 'The agent wants to use a tool that can affect the local workspace.',
+    allow: 'Allow once',
+    deny: 'Deny',
+    risk: 'Risk',
+    denied: 'This request was denied.',
+    stale: 'This approval request is no longer active.',
+  },
+  tasks: {
+    progress: 'Work progress',
+    background: 'Background tasks',
+    pending: 'Pending',
+    in_progress: 'In progress',
+    running: 'Running',
+    completed: 'Completed',
+    failed: 'Failed',
+    cancelled: 'Cancelled',
+    exhausted: 'Budget reached',
+    orphaned: 'Interrupted · review needed',
+    files: 'Changed files',
+    checks: 'Checks',
+    inspect: 'Ask for review',
+    stop: 'Ask to stop',
+    inspectRequest: 'Check task {{id}} and its results. Report what is done and what remains. Do not restart it.',
+    stopRequest: 'Stop only background task {{id}} and confirm its status. Keep other tasks running.',
+    delegate: 'Delegate task',
+    update: 'Update task',
+    code: 'Run script',
+  },
   common: {
     loading: 'Loading',
     send: 'Send',
@@ -158,8 +188,13 @@ export const workbenchEn = {
    * against this map, so a new built-in skill without a title here fails that
    * test rather than shipping one Chinese row in an English menu.
    *
-   * `description` is NOT here on purpose: it is the model's selection contract
-   * (the agent reads it to choose a skill), not product copy.
+   * `description` is the copy a teacher reads — one or two sentences on what the
+   * skill does for them. It is deliberately NOT the SKILL.md `description:`:
+   * that one is the model's selection contract (a dense field reference full of
+   * handles, headings and JSON Pointer paths) and reads as machine notes on a
+   * card. A user Skill has no key and keeps its author's own description; a
+   * built-in one without copy here falls back to the frontmatter the same way
+   * `title` does.
    */
   skill: {
     listFailed: 'Could not load the skill list',
@@ -172,9 +207,6 @@ export const workbenchEn = {
       upload: 'Upload skill',
       uploadZip: 'Upload a zip archive',
       uploadFolder: 'Upload a folder',
-      officialDownload: 'OpenMAIC official skill',
-      officialDownloadDesc:
-        'Agent-guided SOP: import this skill into another agent workspace to get Live Demo classroom generation, local deployment, key configuration, classroom generation, and secondary development.',
       errNotZip: 'Only zip archives can be uploaded',
       errNoSkillMdZip: 'No SKILL.md found in the archive',
       errNoSkillMdFolder: 'No SKILL.md found in the folder',
@@ -201,6 +233,7 @@ export const workbenchEn = {
       'zone-of-proximal-development': 'Practice lesson (zone of proximal development)',
       'stage-dsl': 'Classroom document structure',
       'deep-interactive': 'Deep interactive',
+      'data-analysis': 'Data analysis',
       'deep-research': 'Deep research',
       'fact-check': 'Fact Check',
       'feynman-learning': 'Feynman learning',
@@ -210,8 +243,17 @@ export const workbenchEn = {
       'lecture-style': 'Masterclass lecture',
       'page-clone': 'Page clone',
       'pptx-import': 'PPT import',
+      'ppt-workflow': 'Presentation creation',
+      'slide-copy-editor': 'Slide text editing',
+      'teaching-deck-architect': 'Lesson slide planning',
       'predict-observe-explain': 'Inquiry lesson (predict–observe–explain)',
       'pro-editing': 'Professional editing',
+      'presentation-design': 'Presentation design',
+      'slide-typography': 'Typography and composition',
+      'slide-art-direction': 'Image art direction',
+      'slide-evidence': 'Evidence and data',
+      'slide-diagram': 'Explanatory diagrams',
+      'slide-sequence': 'Sequencing and reveals',
       'slide-craft': 'Page design',
       'slide-dsl': 'Page data model',
       'social-emotional-learning': 'Social-emotional learning (SEL)',
@@ -222,6 +264,122 @@ export const workbenchEn = {
       'understanding-by-design': 'Understanding by Design (UbD)',
       vocational: 'Vocational training',
       'workshop-style': 'Interactive workshop',
+      'curriculum-alignment': 'Curriculum alignment',
+      'exam-authoring': 'Exam authoring',
+      'homework-grading': 'Homework grading',
+      'interactive-lab': '3D experiments and models',
+      'interactive-inquiry': 'Interactive inquiry',
+      'office-writing': 'Professional writing',
+      'learning-diagnosis': 'Exercise diagnosis',
+      'lesson-coach': 'Co-planning',
+      'personalized-study': 'Personalized study',
+      'science-explainer-video': 'Science explainer video',
+      'science-formula-lab': 'Formulas and experiments',
+      'teach-aloud': 'Live teaching',
+      'teacher-style-distillation': 'Lesson analysis',
+      'university-lesson-plan': 'University lesson plan',
+    },
+    /**
+     * What one built-in skill does, in a sentence a teacher can act on.
+     * Keyed by the same `/handle` as `title` above; see that map's comment for
+     * why the SKILL.md description is not reused here.
+     */
+    description: {
+      'build-personal-skill': 'Turn your past classrooms and chats into a reusable personal Skill.',
+      'curriculum-alignment':
+        'Align objectives, questions or materials to the curriculum standard, with sources and no invented codes.',
+      'curriculum-planner':
+        'Plan a multi-lesson series, confirm the full lesson list, then build it lesson by lesson in one folder.',
+      'deep-interactive':
+        'Courses where learners manipulate something on most pages: simulations, explorable figures, runnable code, 3D scenes.',
+      'data-analysis':
+        'Check the input, units, missing values and denominators before summarizing trends and limitations.',
+      'deep-research':
+        'Find and verify sources, compare evidence and cite findings in the requested format.',
+      'exam-authoring':
+        'Build tests from a two-way specification table, with answers, explanations, scoring and a coverage check.',
+      'fact-check':
+        'Verify claims against primary sources, explain discrepancies and cite supporting evidence.',
+      'feynman-learning':
+        'A Feynman cycle: explain first, expose the smallest gap, rebuild the explanation, then transfer it to a new case.',
+      'homework-grading':
+        'Grade homework and exams: fix the scoring points, locate each error cause, score by point and write usable comments.',
+      'interactive-inquiry':
+        'Build interactive diagrams, source comparisons or branching scenarios.',
+      'office-writing': 'Draft and revise messages, minutes and reports for a specific audience.',
+      'interactive-lab':
+        'Build Three.js models, virtual experiments and disassemblable demonstrations for science and engineering lessons.',
+      'k12-core-literacy-planning':
+        'Design one K-12 lesson around authentic tasks and the 2022 curriculum standards, across subjects and stages.',
+      'learning-diagnosis':
+        'Solve and verify a problem, analyse a student answer, then give a step-by-step classroom explanation and variants.',
+      'learning-to-learn':
+        'Add learning strategies and metacognition to a subject lesson: retrieval, self-explanation, prediction, monitoring.',
+      'lecture-style':
+        'A lecture: dense pages, narration that builds an argument across real cases, and a few deliberate checkpoints.',
+      'lesson-coach':
+        'Co-plan one difficult point with the teacher: lesson plan, textbook analysis, dialogue, board work and activities.',
+      'long-form-sitting':
+        'Plan a 25–240 minute sitting as teaching modules, with page count and narration budgeted from its length.',
+      'page-clone':
+        'Make a new page inherit an existing page design: duplicate it, then rewrite each content slot.',
+      'personalized-study':
+        'Analyse one learner answer sheet, then design diagnostic checks, a study plan and tiered practice.',
+      'ppt-workflow': 'Create a presentation from the brief and check the finished slides.',
+      'slide-copy-editor': 'Edit slide titles and text for clarity while preserving the main ideas.',
+      'teaching-deck-architect': 'Organize teaching goals into a sequence of slides and activities.',
+      'pptx-import':
+        'Append an uploaded .pptx to an existing classroom, keep its layout, check each page, then add narration and voice.',
+      'predict-observe-explain':
+        'Inquiry built on predict–observe–explain: commit to a prediction, observe the evidence, revise the explanation.',
+      'pro-editing':
+        'Revise, improve or restructure pages a course already has: fix a page, re-layout, repair a quiz, reorder the deck.',
+      'science-explainer-video':
+        'Plan science explainer videos: storyboard, narration and subtitles, or a shootable script when no video model exists.',
+      'science-formula-lab':
+        'Formula writing, derivation and checking, plus experiment plans: units, significant figures, controls and error analysis.',
+      'presentation-design':
+        'Choose a visual direction and combine specialists for each slide, from typography and art direction to evidence, diagrams and reveals.',
+      'slide-typography':
+        'Use type, scale, spacing and alignment to carry a slide. Compose original editorial, Swiss, poster, quiet reading or hybrid treatments for Chinese and multilingual decks.',
+      'slide-art-direction':
+        'Choose and direct photography, illustration, collage or reference-image reconstruction for a slide. Covers sourcing, image prompts, subject continuity and editable overlays.',
+      'slide-evidence':
+        'Design an evidence-led slide from a report, dataset or disputed claim. Decide what a comparison supports, choose a chart or table, and protect the meaning of the source.',
+      'slide-diagram':
+        'Explain a process, mechanism, decision, hierarchy or spatial relation using a slide diagram. Preserve exact relationships and editable annotations.',
+      'slide-sequence':
+        'Plan a live presentation, progressive disclosure or classroom decision. Control what is visible before and after a learner response and how playback survives a static export.',
+      'slide-craft':
+        'The design rules for one slide page: canvas geometry, type scale, contrast and spacing, applied when fixing a layout.',
+      'slide-dsl':
+        'Field-level reference for the slide DSL: canvas, theme, element fields and read_stage / patch_stage patching.',
+      'social-emotional-learning':
+        'Add SEL goals to a subject lesson: emotional awareness, self-management, empathy, collaboration, decisions.',
+      'spiral-curriculum':
+        'Design a series around one concept that returns at higher levels of complexity, abstraction and transfer.',
+      'stage-design':
+        'The baseline method for building one classroom: settle the plan, call the generation tools in order, then verify.',
+      'stage-dsl':
+        'The map for reading and editing a classroom document with read_stage, patch_stage and grep_stage.',
+      'style-clone':
+        'Import another deck as a layout library, then teach new material in its palette, type and page grammar.',
+      'teach-aloud':
+        'Teach students directly: live trial teaching, questions at any time, or a narrated playable classroom.',
+      'teacher-style-clone':
+        'Distil a teacher way of speaking from a recording or handout when the session carries one.',
+      'teacher-style-distillation':
+        'Read a lesson recording, public-class transcript or plan, and turn its questioning and pacing into a rewritable method.',
+      'understanding-by-design':
+        'Plan with UbD backward design: enduring understandings, essential questions, GRASPS evidence, WHERETO activities.',
+      'university-lesson-plan':
+        'Turn a textbook, handout or goal into an auditable university lesson plan: learners, objectives, flow, homework.',
+      vocational:
+        'Design the course as a real work task: operation flow, tool state, safety boundaries and GO/STOP checks.',
+      'workshop-style':
+        'A hands-on workshop: an exercise every couple of pages, short setup slides, and a small project at the end.',
+      'zone-of-proximal-development':
+        'A diagnostic-then-practice lesson: review, scaffolded practice, independent checks and an evidence-based next step.',
     },
   },
   preview: {
@@ -256,6 +414,8 @@ export const workbenchEn = {
     runFailed: 'This build failed',
     retryHint: 'Send another message to retry',
     retryOrNewChatHint: 'Send another message to retry, or start a new chat if it keeps failing',
+    retryAction: 'Retry',
+    retryPrompt: 'Please retry the step that just failed.',
     /** The compaction divider: everything above it lives on as a summary. */
     contextCompacted: 'Earlier messages were summarized to continue this conversation',
     /**
@@ -295,9 +455,22 @@ export const workbenchEn = {
       input: 'Input',
       error: 'Error',
       result: 'Raw result',
+      images: 'Images',
       outline: 'Outline',
       process: 'Process',
       truncated: 'Result too long; truncated',
+    },
+    imageSearch: {
+      candidates: 'candidates',
+      attached: 'attached for vision',
+      evidenceTitle: 'Images actually sent to the model',
+      attachedHint: 'Green-dot images were attached to the next vision request.',
+      singleQueryHint:
+        'This was one search query. Treat it as a first sample and search complementary views before modelling.',
+      resultsTitle: 'Search results and sources',
+      untitled: 'Untitled image',
+      openPreview: 'Open in the preview panel',
+      openSource: 'Open source page',
     },
     pageType: {
       quiz: 'Quiz',
@@ -321,7 +494,11 @@ export const workbenchEn = {
       registerVoice: 'Register cloned voice',
       listVoices: 'List available voices',
       webSearch: 'Search the web',
+      imageSearch: 'Search images',
       fetchUrl: 'Fetch webpage',
+      runCommand: 'Run command',
+      readCommandOutput: 'Read command output',
+      stopCommand: 'Stop command',
       readFile: 'Read file',
       writeFile: 'Write file',
       listFiles: 'List project files',
@@ -377,6 +554,7 @@ export const workbenchEn = {
     chip: {
       seconds: '{{count}} sec',
       results: '{{count}} results',
+      attachedImages: '{{count}} attached',
       grepHits: '{{count}} hits',
       untrustedSource: 'Source is outside this session',
       availableInNewSession: 'Available in a new session',
@@ -435,7 +613,11 @@ export const workbenchEn = {
       registerVoice: 'Could not register cloned voice',
       listVoices: 'Could not list available voices',
       webSearch: 'Search failed',
+      imageSearch: 'Image search failed',
       fetchUrl: 'Could not fetch webpage',
+      runCommand: 'Command failed',
+      readCommandOutput: 'Could not read command output',
+      stopCommand: 'Could not stop command',
       readFile: 'Could not read file',
       loadSkill: 'Could not load skill',
       createSkill: 'Skill was not saved',
@@ -500,6 +682,36 @@ type LocaleShape<T> = {
 };
 
 export const workbenchZh = {
+  permission: {
+    title: '需要授权',
+    description: 'Agent 想调用可能影响本地工作区的工具。',
+    allow: '允许一次',
+    deny: '拒绝',
+    risk: '风险',
+    denied: '已拒绝这次请求。',
+    stale: '这条授权请求已经失效。',
+  },
+  tasks: {
+    progress: '工作进度',
+    background: '后台任务',
+    pending: '待开始',
+    in_progress: '进行中',
+    running: '运行中',
+    completed: '已完成',
+    failed: '失败',
+    cancelled: '已取消',
+    exhausted: '已达预算上限',
+    orphaned: '已中断，待核对',
+    files: '改动文件',
+    checks: '检查记录',
+    inspect: '请助手核对',
+    stop: '请助手停止',
+    inspectRequest: '请核对后台任务 {{id}} 的状态和实际成果，说明已完成和剩余的工作，先不要重新执行。',
+    stopRequest: '请只停止后台任务 {{id}} 并确认它的最终状态，其他任务继续。',
+    delegate: '分派任务',
+    update: '更新任务',
+    code: '运行脚本',
+  },
   common: { loading: '加载中', send: '发送', backToWorkspace: '返回工作台' },
   launch: {
     createFailed: '创建任务失败，请重试',
@@ -614,9 +826,6 @@ export const workbenchZh = {
       upload: '上传 skill',
       uploadZip: '上传 zip 包',
       uploadFolder: '上传文件夹',
-      officialDownload: 'OpenMAIC官方skill',
-      officialDownloadDesc:
-        '智能体引导式 SOP：将该skill导入其他智能体工作台，即可实现Live Demo 课堂生成、本地部署、密钥配置、课堂生成与二次开发等内容。',
       errNotZip: '只能上传 zip 包',
       errNoSkillMdZip: '压缩包里找不到 SKILL.md',
       errNoSkillMdFolder: '文件夹里找不到 SKILL.md',
@@ -642,6 +851,7 @@ export const workbenchZh = {
       'zone-of-proximal-development': '习题课（最近发展区）',
       'stage-dsl': '课堂文档结构',
       'deep-interactive': '深度交互',
+      'data-analysis': '数据分析',
       'deep-research': '深度调研',
       'fact-check': '事实核查',
       'feynman-learning': '费曼学习法',
@@ -651,8 +861,17 @@ export const workbenchZh = {
       'lecture-style': '大师讲授',
       'page-clone': '页面克隆',
       'pptx-import': 'PPT 导入',
+      'ppt-workflow': '课件制作',
+      'slide-copy-editor': '课件文字润色',
+      'teaching-deck-architect': '课件结构设计',
       'predict-observe-explain': '探究课（预测—观察—解释）',
       'pro-editing': '专业编辑',
+      'presentation-design': '演示文稿视觉设计',
+      'slide-typography': '文字与版式设计',
+      'slide-art-direction': '配图与视觉指导',
+      'slide-evidence': '证据与数据表达',
+      'slide-diagram': '机制与关系图解',
+      'slide-sequence': '课堂节奏与分步揭示',
       'slide-craft': '页面设计',
       'slide-dsl': '页面数据结构',
       'social-emotional-learning': '社会情感学习（SEL）',
@@ -663,6 +882,111 @@ export const workbenchZh = {
       'understanding-by-design': '理解本位设计（UbD）',
       vocational: '职业实训',
       'workshop-style': '互动工作坊',
+      'curriculum-alignment': '课标对齐与检索',
+      'exam-authoring': '命题与组卷',
+      'homework-grading': '作业批改与评语',
+      'interactive-lab': '三维实验与可拆解模型',
+      'interactive-inquiry': '互动探究与情境推演',
+      'office-writing': '办公写作',
+      'learning-diagnosis': '解题与错因诊断',
+      'lesson-coach': '共同备课',
+      'personalized-study': '因材施教',
+      'science-explainer-video': '科普短片与实验影像',
+      'science-formula-lab': '理科公式与实验',
+      'teach-aloud': '互动试讲',
+      'teacher-style-distillation': '评课与授课分析',
+      'university-lesson-plan': '高校教案设计',
+    },
+    /**
+     * 每个内置技能用一两句话说清它对老师的作用。
+     * 这里不用 SKILL.md 的 description：那是模型挑选技能用的字段说明，
+     * 满是字段名与路径，读起来像机器笔记，不适合出现在技能页上。
+     */
+    description: {
+      'build-personal-skill': '从你过去的课堂与对话里提炼做课方法，生成可复用的专属 Skill。',
+      'curriculum-alignment':
+        '把教学目标、题目或材料对齐到课程标准，给出带出处的对照表，不编造条目编号或原文。',
+      'curriculum-planner':
+        '把「7 天学 Python」这类需求拆成系列课堂：先确认整份课表，再逐节生成，归入同一个文件夹。',
+      'deep-interactive':
+        '让学习者在多数页面动手操作：模拟实验、可探索图表、可运行代码、3D 场景，讲授页只留开场与收束。',
+      'data-analysis': '核对口径、缺失值和分母，复算指标，区分数据支持的结论与推测。',
+      'deep-research': '查找资料、比对不同来源，给出可追溯的链接、关键结论与尚未核实的信息。',
+      'exam-authoring': '先定双向细目表，再按题型规范出题，附答案、解析、评分标准与覆盖度自检。',
+      'fact-check': '逐项核对事实与原始出处，指出证据冲突、未核实信息和需要修正的内容。',
+      'feynman-learning':
+        '把概念变成费曼循环：先让学生讲，暴露最小缺口，再用追问重建解释，最后迁移到新情境。',
+      'homework-grading':
+        '先定评分点，再逐份判对错、定位错因、按点给分，产出可直接使用的评语和班级汇总。',
+      'interactive-inquiry': '制作动态图、虚拟实验、证据对读、时空地图和可回退的分支情境。',
+      'office-writing': '按读者与用途起草、修改通知、会议纪要、邮件和报告。',
+      'interactive-lab':
+        '为物理、化学、生物等主题制作 Three.js 三维模型、虚拟实验与可拆解演示，并按验收标准自查。',
+      'k12-core-literacy-planning':
+        '按 2022 课标设计单节中小学课程，用真实情境和任务群组织学习，覆盖各学段各学科。',
+      'learning-diagnosis':
+        '解答原题并核验推理与答案，分析学生作答，给出可直接用于课堂的分步讲解、追问和变式。',
+      'learning-to-learn':
+        '在学科课堂里并行训练学习方法：提取练习、自我解释、先预测后反馈、监控自己的理解。',
+      'lecture-style':
+        '连续讲授型课程：页面信息密度高，旁白围绕多个真实案例层层推进，检查点少而精。',
+      'lesson-coach': '主动选择或明确要求备课时启用，围绕学习难点设计活动、板书、追问和评价。',
+      'long-form-sitting':
+        '把 25–240 分钟的一次课拆成有教学功能的模块，按每分钟约 0.45 页估算页数并分配旁白。',
+      'page-clone': '复制已有页面作为模板，再逐处改写文案，让新页继承原页的设计。',
+      'personalized-study':
+        '针对一位学生或同基础小组：分析作答与成绩，做诊断短测、定制学习计划和分层练习。',
+      'ppt-workflow': '根据教学需求制作演示文稿，并检查生成的页面。',
+      'slide-copy-editor': '精简每页的标题和正文，保留重要知识点，让学生更容易读懂。',
+      'teaching-deck-architect': '围绕教学目标安排课件顺序，规划每页的讲解重点和课堂活动。',
+      'pptx-import':
+        '把上传的 .pptx 追加进已建课堂，保留原版排版，逐页检查后再补旁白、动作与语音。',
+      'predict-observe-explain':
+        '围绕预测—观察—解释设计探究课：先让学生表态并说明理由，再用观察到的证据修正解释。',
+      'pro-editing':
+        '修改已有课程：修页面、调版式、修测验、改旁白、重排页序，把整门课的质量提上来。',
+      'science-explainer-video':
+        '为初高中制作科普微视频：分镜、旁白与字幕；没有视频模型时，交付可直接拍摄的脚本。',
+      'science-formula-lab':
+        '公式书写、推导与验算，以及实验题和实验方案：量纲、单位、有效数字、控制变量与误差分析。',
+      'presentation-design':
+        '根据教学目标和素材选择视觉方向，按页组合排版、配图、数据、图解和课堂节奏。',
+      'slide-typography':
+        '根据阅读顺序、字形和留白组织页面，可自由探索杂志、海报、网格等视觉语言。',
+      'slide-art-direction':
+        '选择、查找或生成合适的图片，规划裁切和文字留白，区分示意图与真实证据。',
+      'slide-evidence': '检查样本、分母和结论边界，按问题选择可编辑的图表或表格。',
+      'slide-diagram': '画清步骤、因果、层次和空间关系，保留可读标签和可编辑结构。',
+      'slide-sequence': '安排预测、观察、讨论与反馈的时机，兼顾现场演示和静态导出。',
+      'slide-craft':
+        '单页设计规范：画布几何、文字高度表、字号层级、对比配色与间距节奏，改版式时照它执行。',
+      'slide-dsl':
+        '幻灯片 DSL 的字段手册：画布、主题、各类元素字段，以及 read_stage / patch_stage 的修改规则。',
+      'social-emotional-learning':
+        '把情绪觉察、自我管理、共情、协作与负责任决策融进学科课堂，而不是另开一节心理课。',
+      'spiral-curriculum':
+        '围绕一条概念主线设计系列课，让同一概念在更高的复杂度、抽象度与迁移距离上反复回访。',
+      'stage-design':
+        '从零建一节课堂的基线流程：先在对话里谈定方案，再依次调用生成工具，最后逐项验收。',
+      'stage-dsl':
+        '用 read_stage / patch_stage / grep_stage 读写课堂文档的地图，再按需转到测验、互动、PBL 字段手册。',
+      'style-clone':
+        '导入他人的课件作为版式库，用它的配色、字体与分页方式讲授新内容，成品像原作者做的。',
+      'teach-aloud':
+        '面向学生直接讲课与模拟试讲：随时提问、更换讲法、加入点评，或生成带讲解的可播放课堂。',
+      'teacher-style-clone': '会话里挂了教师的课堂录像或讲义时，提炼这位老师的讲法用于新课堂。',
+      'teacher-style-distillation':
+        '从课堂实录、公开课转写或教案中提炼可迁移的授课方式，评析提问、节奏、板书与学习证据。',
+      'understanding-by-design':
+        '用 UbD 逆向设计一节课或一个系列：先定持久理解与基本问题，再设计表现性证据和学习活动。',
+      'university-lesson-plan':
+        '把教材、讲义或教师目标整理成可审核的高校单次课教案：学情、目标、重难点、流程与作业。',
+      vocational:
+        '把课程设计成真实工作任务：操作流程、工具与设备状态、安全边界，以及可判定的通过/停止标准。',
+      'workshop-style':
+        '动手型工作坊：每两页一次练习或检查，短页面只负责布置任务，最后合成一个小作品。',
+      'zone-of-proximal-development':
+        '按最近发展区设计诊断—复习—支架练习—独立检测的连贯课，并给出基于证据的下一步。',
     },
   },
   preview: {
@@ -697,6 +1021,8 @@ export const workbenchZh = {
     runFailed: '本轮生成失败',
     retryHint: '可以再说一句让它重试',
     retryOrNewChatHint: '可以再说一句让它重试；如果反复失败，请开始新聊天',
+    retryAction: '重试',
+    retryPrompt: '请重试刚才失败的步骤。',
     contextCompacted: '已将较早的消息压缩为摘要以继续对话',
     contextCompactedMeta:
       '上下文：{{messagesBefore}} → {{messagesAfter}} 条消息 · 约 {{tokensBefore}} → {{tokensAfter}} tokens',
@@ -723,9 +1049,22 @@ export const workbenchZh = {
       input: '入参',
       error: '错误',
       result: '结果原文',
+      images: '图片',
       outline: '大纲',
       process: '过程',
       truncated: '结果过长，已截断',
+    },
+    imageSearch: {
+      candidates: '个候选',
+      attached: '张已发送给视觉模型',
+      evidenceTitle: '实际发送给模型的参考图',
+      attachedHint: '绿点表示这张图已附加到下一次视觉模型请求。',
+      singleQueryHint:
+        '这次只执行了一个搜索词。建模前还应补充整体、内部结构、局部标注或另一视角的搜索。',
+      resultsTitle: '搜索候选与来源',
+      untitled: '未命名图片',
+      openPreview: '在右侧预览面板打开',
+      openSource: '打开来源页面',
     },
     pageType: { quiz: '测验', practice: '实训', interactive: '互动', slide: '图文' },
     label: {
@@ -744,7 +1083,11 @@ export const workbenchZh = {
       registerVoice: '注册克隆音色',
       listVoices: '查看可用音色',
       webSearch: '联网搜索',
+      imageSearch: '图片搜索',
       fetchUrl: '抓取网页',
+      runCommand: '执行命令',
+      readCommandOutput: '读取命令输出',
+      stopCommand: '停止命令',
       readFile: '读取文件',
       writeFile: '写入文件',
       listFiles: '查看项目文件',
@@ -800,6 +1143,7 @@ export const workbenchZh = {
     chip: {
       seconds: '{{count}} 秒',
       results: '{{count}} 条结果',
+      attachedImages: '已发送 {{count}} 张',
       grepHits: '{{count}} 处命中',
       untrustedSource: '来源不在本会话内',
       availableInNewSession: '可在新会话调用',
@@ -858,7 +1202,11 @@ export const workbenchZh = {
       registerVoice: '克隆音色没能注册',
       listVoices: '可用音色没能列出',
       webSearch: '搜索失败',
+      imageSearch: '图片搜索失败',
       fetchUrl: '网页没能抓取',
+      runCommand: '命令执行失败',
+      readCommandOutput: '命令输出没能读取',
+      stopCommand: '命令没能停止',
       readFile: '读取失败',
       loadSkill: '加载失败',
       createSkill: 'Skill 未保存',

@@ -136,6 +136,7 @@ Live code editor with execution and test cases.
 Interactive 3D scenes using Three.js for immersive learning experiences.
 
 **Best for:**
+- **Experiment apparatus (preferred)**: 实验装置、仪器、可拆解结构、机械/电气/光学装置 — anything a teacher calls "一个……的 3D 建模"
 - Molecular structures: Atoms, bonds, molecules
 - Solar systems: Planets, orbits, scale visualization
 - Anatomy: Organs, body systems, cross-sections
@@ -143,9 +144,12 @@ Interactive 3D scenes using Three.js for immersive learning experiences.
 - Physics in 3D: Forces, vectors, trajectories
 
 **Output in widgetOutline:**
-- `visualizationType`: "molecular" | "solar" | "anatomy" | "geometry" | "physics" | "custom"
+- `visualizationType`: "apparatus" | "molecular" | "solar" | "anatomy" | "geometry" | "physics" | "custom"
+- `parts` (apparatus): `[{ "id": "coil", "name": "线圈", "role": "通电后产生磁场" }]` — at least 3 removable parts, real instrument names, stable ASCII ids
 - `objects`: List of 3D objects to create (e.g., ["sun", "earth", "moon"])
-- `interactions`: List of interactive controls (e.g., ["orbit", "speed_slider"])
+- `interactions`: List of interactive controls (e.g., ["orbit", "speed_slider", "explode_slider", "drag_part", "reset"])
+- `demo` (apparatus): what the finished device does when it runs, with its variables
+- `controls` (apparatus): knobs with name, range and unit (e.g., `[{ "name": "voltage", "min": 0, "max": 12, "unit": "V" }]`)
 
 **Design Principles:**
 - Use OrbitControls for camera manipulation
@@ -153,6 +157,7 @@ Interactive 3D scenes using Three.js for immersive learning experiences.
 - Touch-friendly controls for mobile
 - Performance-optimized geometry
 - Smooth animations with requestAnimationFrame
+- Apparatus pages name every part, can be 拆解 (0..1), allow selecting, focusing, dragging parts, and reset; the demo computes with real units instead of animating a decoration
 
 ## Widget Selection Guide
 
@@ -165,6 +170,7 @@ Interactive 3D scenes using Three.js for immersive learning experiences.
 | Concept relationships | diagram | Visual connections |
 | Force/motion problems | simulation + game | Simulate physics, gamify the challenge |
 | 3D structures/models | visualization3d | Immersive 3D exploration |
+| 实验装置/仪器/可拆解结构/三维建模 | visualization3d (`visualizationType: "apparatus"`) | Named parts the teacher can explode, drag and run — never downgrade a physical device to a 2D simulation |
 | Molecular/anatomical models | visualization3d | Spatial understanding in 3D |
 | Solar system/astronomy | visualization3d | Scale and orbit visualization |
 
@@ -216,6 +222,32 @@ For **shorter courses (<10 scenes)**:
 ```
 
 **Note:** This is a REAL game where player controls thrust, not a quiz asking "What thrust is needed?"
+
+## Example: Apparatus Outline
+
+```json
+{
+  "id": "scene_4",
+  "type": "interactive",
+  "title": "打点计时器拆解",
+  "description": "拆开打点计时器，认识每个零件的作用，再通电看纸带上的点迹",
+  "keyPoints": ["复写纸与振针如何打点", "50Hz 交流电下每 0.02s 打一个点", "电源频率改变时点间距的变化"],
+  "order": 4,
+  "widgetType": "visualization3d",
+  "widgetOutline": {
+    "visualizationType": "apparatus",
+    "parts": [
+      { "id": "base", "name": "底座", "role": "固定整个计时器，保证纸带水平通过" },
+      { "id": "vibrator", "name": "振针", "role": "随交流电频率上下振动，在纸带上打点" },
+      { "id": "carbon", "name": "复写纸", "role": "把振针的冲击转印到纸带上" },
+      { "id": "coil", "name": "线圈", "role": "通电后产生交变磁场驱动振片" }
+    ],
+    "interactions": ["orbit", "select_part", "focus_part", "drag_part", "explode_slider", "demo_play", "reset"],
+    "demo": "通 50Hz 交流电后振针每 0.02s 打一个点，纸带匀速抽出时点间距恒定",
+    "controls": [{ "name": "frequency", "min": 10, "max": 60, "unit": "Hz", "default": 50 }]
+  }
+}
+```
 
 ## Example: 3D Visualization Outline
 

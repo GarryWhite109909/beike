@@ -2135,6 +2135,7 @@ describe('DSL course-tool wiring', () => {
     }
     for (const name of [
       'generate_scene',
+      'audit_slide_layout',
       'list_scenes',
       'generate_actions',
       'duplicate_scene',
@@ -2164,6 +2165,7 @@ describe('DSL course-tool wiring', () => {
     expect(new Set(names)).toEqual(
       new Set([
         'generate_scene',
+        'audit_slide_layout',
         'list_scenes',
         'generate_actions',
         'duplicate_scene',
@@ -2189,7 +2191,7 @@ describe('DSL course-tool wiring', () => {
   it('points a new course without a chosen skill at stage-design before planning', () => {
     const prompt = buildRunnerCoursePrompt({});
     expect(prompt).toContain(
-      'When the user asks for a new course and has not chosen a skill, read the `stage-design` skill before planning; topic skills build on it.',
+      'Before planning a new classroom, read the `stage-design` skill and its teaching-workflow reference even when a topic skill is selected',
     );
   });
 });

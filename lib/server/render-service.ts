@@ -89,6 +89,8 @@ export interface RenderServiceCapability {
   accepting?: boolean;
   interactiveRuntimeCheck?: boolean;
   interactiveRuntimeHostedLibraries?: boolean;
+  /** The service can drive an interactive page through the acceptance run. */
+  interactiveVerify?: boolean;
 }
 
 /**
@@ -109,6 +111,7 @@ export async function getRenderServiceCapability(): Promise<RenderServiceCapabil
       accepting?: unknown;
       interactiveRuntimeCheck?: unknown;
       interactiveRuntimeHostedLibraries?: unknown;
+      interactiveVerify?: unknown;
     } | null;
     return {
       enabled: true,
@@ -117,6 +120,7 @@ export async function getRenderServiceCapability(): Promise<RenderServiceCapabil
       ...(body?.interactiveRuntimeHostedLibraries === true
         ? { interactiveRuntimeHostedLibraries: true }
         : {}),
+      ...(body?.interactiveVerify === true ? { interactiveVerify: true } : {}),
     };
   } catch (error) {
     log.info('Render service health check failed:', error instanceof Error ? error.message : error);

@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 import { buildSandboxTools } from '@/lib/server/sandbox/agent-tools';
+import { checkpointTool, type TaskOperation } from '@/lib/server/agent-runtime/task-operations';
+import type { AgentTool } from '@earendil-works/pi-agent-core';
 import type { SandboxService } from '@/lib/server/sandbox/service';
 const id = '12345678-1234-1234-1234-123456789012';
-const service = { get: vi.fn(), startCommand: vi.fn(), listFiles: vi.fn() };
+const service = { get: vi.fn(), startCommand: vi.fn(), command: vi.fn(), listFiles: vi.fn() };
 const tool = () =>
   buildSandboxTools({
     sessionId: 'session-a',
@@ -17,6 +19,17 @@ beforeEach(() => {
   service.startCommand.mockResolvedValue({ stdout: '', stderr: '', state: 'running' });
 });
 describe('agent command scope', () => {
+  it('records the sandbox lookup ID before dispatch, without recording command text', async () => {
+    const operations: TaskOperation[] = [];
+    const tracked = checkpointTool(tool() as unknown as AgentTool, async (operation) => {
+      if (operation.state === 'pending') expect(service.startCommand).not.toHaveBeenCalled();
+      operations.push({ ...operation });
+    });
+    await tracked.execute('call-1', { command: 'echo private' });
+    const commandId = service.startCommand.mock.calls[0][1].requestId;
+    expect(operations).toMatchObject([{ state: 'pending', commandId }, { state: 'returned', commandId }]);
+    expect(JSON.stringify(operations)).not.toContain('private');
+  });
   it('normalizes project-relative cwd and uses a stable operation ID', async () => {
     await tool().execute('call-a', { command: 'pwd', cwd: 'src' } as never);
     expect(service.startCommand).toHaveBeenCalledWith(
@@ -32,6 +45,66 @@ describe('agent command scope', () => {
       await tool().execute('call-a', { command: 'pwd', cwd: '../other' } as never),
     ).toMatchObject({ isError: true });
     expect(service.startCommand).not.toHaveBeenCalled();
+  });
+  it('waits for a terminal result when waitMs is set without sending waitMs to the provider', async () => {
+    service.startCommand.mockResolvedValue({
+      id: 'cmd-1',
+      state: 'running',
+      stdout: '',
+      stderr: '',
+      exitCode: null,
+      truncated: false,
+    });
+    service.command.mockResolvedValue({
+      id: 'cmd-1',
+      state: 'exited',
+      exitCode: 0,
+      stdout: 'done',
+      stderr: '',
+      truncated: false,
+    });
+    const result = await tool().execute('call-w', { command: 'echo done', waitMs: 2000 } as never);
+    expect(service.startCommand.mock.calls[0][1]).not.toHaveProperty('waitMs');
+    expect(service.command).toHaveBeenCalledWith(id, 'cmd-1');
+    const payload = JSON.parse(
+      ((result as { content: { text: string }[] }).content[0] as { text: string }).text.split(
+        '\n',
+      )[2]!,
+    );
+    expect(payload).toMatchObject({ state: 'exited', exitCode: 0, stdout: 'done' });
+  });
+  it('does not poll when waitMs is omitted and rejects out-of-range values before dispatch', async () => {
+    await tool().execute('call-n', { command: 'sleep 1' } as never);
+    expect(service.command).not.toHaveBeenCalled();
+    const bad = await tool().execute('call-bad', { command: 'pwd', waitMs: 60000 } as never);
+    expect(bad).toMatchObject({ isError: true });
+    expect(service.startCommand).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the beginning and end of long command output', async () => {
+    service.command.mockResolvedValue({
+      id: 'cmd-long',
+      state: 'exited',
+      exitCode: 1,
+      stdout: 'HEAD-MARK' + 'x'.repeat(20000) + 'TAIL-MARK',
+      stderr: '',
+      truncated: false,
+    });
+    const statusTool = buildSandboxTools({
+      sessionId: 'session-a',
+      environmentId: id,
+      allowCommands: true,
+      resolveService: async () => service as unknown as SandboxService,
+    }).find((candidate) => candidate.name === 'sandbox_command_status')!;
+    const result = await statusTool.execute('call-s', { commandId: 'cmd-long' } as never);
+    const payload = JSON.parse(
+      ((result as { content: { text: string }[] }).content[0] as { text: string }).text.split(
+        '\n',
+      )[2]!,
+    );
+    expect(payload.stdout).toContain('HEAD-MARK');
+    expect(payload.stdout).toContain('TAIL-MARK');
+    expect(payload.stdout).toContain('characters omitted');
+    expect(payload.toolOutputTruncated).toBe(true);
   });
 });
 

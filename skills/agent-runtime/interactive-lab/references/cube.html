@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>立方体切片实验</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #edf3f4;
+        color: #102f40;
+        font:
+          16px/1.55 'Microsoft YaHei',
+          sans-serif;
+        margin: 0;
+      }
+      main {
+        width: min(1140px, 94%);
+        margin: auto;
+        padding: 22px 0;
+      }
+      header,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      small {
+        color: #087568;
+        font-weight: bold;
+        letter-spacing: 0.12em;
+      }
+      h1 {
+        font-size: clamp(24px, 3vw, 36px);
+        margin: 3px 0 14px;
+      }
+      button {
+        background: white;
+        min-height: 44px;
+        padding: 8px 16px;
+        border: 1px solid #c4d5d8;
+        border-radius: 12px;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover,
+      button[aria-pressed='true'] {
+        background: #c9f1e8;
+        border-color: #169f89;
+      }
+      article {
+        display: grid;
+        grid-template-columns: 1.65fr 1fr;
+        gap: 16px;
+      }
+      section,
+      aside,
+      footer {
+        border-radius: 22px;
+        overflow: hidden;
+      }
+      section {
+        position: relative;
+        background: radial-gradient(ellipse at 50% 45%, #244a61, #081b30);
+        height: clamp(345px, 53vh, 560px);
+        color: #bbd4df;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+      }
+      canvas:focus-visible {
+        outline: 3px solid #ffda80;
+        outline-offset: -5px;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .tag,
+      .hint {
+        position: absolute;
+        pointer-events: none;
+        left: 16px;
+        top: 10px;
+        font-size: 14px;
+        letter-spacing: 0.06em;
+      }
+      .hint {
+        top: auto;
+        bottom: 9px;
+        color: #cae1ef;
+      }
+      aside,
+      footer {
+        background: white;
+        padding: 20px 24px;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      aside h2 {
+        margin: 0;
+        font-size: 23px;
+      }
+      svg {
+        width: 100%;
+        height: clamp(155px, 27vh, 300px);
+        background: radial-gradient(#cde0e0 1px, transparent 1px) 50% 50% / 16px 16px;
+      }
+      strong {
+        font-size: 24px;
+        color: #087568;
+      }
+      p {
+        margin: 6px 0;
+      }
+      footer {
+        margin-top: 16px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0 32px;
+      }
+      input {
+        width: 100%;
+        margin: 0;
+        height: 44px;
+        accent-color: #087568;
+      }
+      .buttons {
+        display: flex;
+        gap: 8px;
+      }
+      .task {
+        color: #355667;
+        margin: 14px 4px;
+      }
+      #val {
+        font-variant-numeric: tabular-nums;
+        font-weight: bold;
+      }
+      #fallback {
+        position: absolute;
+        inset: 30% 10%;
+        text-align: center;
+      }
+      @media (max-width: 770px) {
+        article,
+        footer {
+          grid-template-columns: 1fr;
+        }
+        section {
+          height: clamp(248px, 34svh, 340px);
+        }
+        aside {
+          gap: 2px;
+        }
+        aside svg {
+          height: clamp(96px, 14svh, 140px);
+        }
+        .buttons button {
+          flex: 1;
+          padding: 6px 4px;
+        }
+        header {
+          align-items: flex-start;
+        }
+        header button {
+          white-space: nowrap;
+        }
+        footer {
+          grid-row: 2;
+        }
+        main {
+          padding: 12px 0;
+        }
+        article {
+          gap: 10px;
+        }
+        footer {
+          margin: 10px 0;
+        }
+        .hint {
+          font-size: 12px;
+        }
+        aside,
+        footer {
+          padding: 14px 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <small>知序　/　空间几何实验室</small>
+          <h1>一刀切出六边形？</h1>
+        </div>
+        <button id="reset">↺ 复位</button>
+      </header>
+      <article>
+        <section id="scene">
+          <canvas
+            id="stage"
+            tabindex="0"
+            aria-label="立方体与切面，方向键旋转，加减键缩放"
+          ></canvas>
+          <div class="tag">01　空间视图　·　棱长 1</div>
+          <div class="hint">拖动或方向键旋转　/　滚轮或双指缩放</div>
+          <div id="fallback" hidden>当前设备无法启用 WebGL，仍可用滑块查看截面。</div>
+        </section>
+        <aside>
+          <div class="row">
+            <small>02　垂直看截面</small>
+            <h2 id="shape"></h2>
+          </div>
+          <svg viewBox="-115 -106 230 212" role="img" aria-label="等比例截面">
+            <polygon id="flat" fill="#9fe6d4" stroke="#08816e" stroke-width="2.4" />
+            <g id="dots"></g>
+          </svg>
+          <div class="row"><span>截面面积</span><strong id="area"></strong></div>
+          <p id="observation" aria-live="polite"></p>
+        </aside>
+      </article>
+      <footer>
+        <div>
+          <div class="row">
+            <label for="slice">沿体对角线平移切面</label><output id="val"></output>
+          </div>
+          <input type="range" id="slice" min="0" max="300" step="1" value="150" />
+        </div>
+        <div class="buttons">
+          <button data-t="65">靠近顶点</button><button data-t="100">过三顶点</button
+          ><button data-t="150">过中心</button>
+        </div>
+      </footer>
+      <p class="task">
+        <b>试一试　</b>保持切面位置不变，转动立方体。哪些量会变化？切平面为 x + y + z =
+        t，三个坐标均在 0 到 1 之间。
+      </p>
+    </main>
+    <script type="module">
+      import * as T from 'three';
+      import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+      const el = (id) => document.getElementById(id),
+        V = T.Vector3,
+        stage = el('stage'),
+        scene = new T.Scene(),
+        camera = new T.PerspectiveCamera(34, 1, 0.03, 50);
+      camera.position.set(2.7, 1.85, -1.67);
+      const controls = new OrbitControls(camera, stage);
+      controls.enablePan = false;
+      controls.minDistance = 3.06;
+      controls.maxDistance = 7;
+      controls.update();
+      controls.saveState();
+      let renderer;
+      try {
+        renderer = new T.WebGLRenderer({ canvas: stage, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      } catch {
+        el('fallback').hidden = false;
+      }
+      const group = new T.Group();
+      scene.add(group);
+      const box = new T.BoxGeometry();
+      scene.add(
+        new T.Mesh(
+          box,
+          new T.MeshBasicMaterial({
+            color: 0x80cfff,
+            transparent: true,
+            opacity: 0.08,
+            side: T.DoubleSide,
+            depthWrite: false,
+          }),
+        ),
+      );
+      scene.add(
+        new T.LineSegments(new T.EdgesGeometry(box), new T.LineBasicMaterial({ color: 0xb9e1f7 })),
+      );
+      const n = new V(1, 1, 1).normalize(),
+        u = new V(1, -1, 0).normalize(),
+        v = n.clone().cross(u);
+      const meshMaterial = new T.MeshBasicMaterial({
+          color: 0x49e2bc,
+          transparent: true,
+          opacity: 0.78,
+          side: T.DoubleSide,
+          depthWrite: false,
+        }),
+        dotMaterial = new T.MeshBasicMaterial({ color: 0xffda80 }),
+        edgeMaterial = new T.LineBasicMaterial({ color: 0xfdfbd4 });
+      const vertices = Array.from({ length: 8 }, (_, i) => new V(i & 1, (i >> 1) & 1, i >> 2));
+      function cut(t) {
+        const points = [];
+        for (let i = 0; i < 8; i++)
+          for (const k of [1, 2, 4])
+            if (!(i & k)) {
+              const a = vertices[i],
+                d = t - a.x - a.y - a.z;
+              if (d < 0 || d > 1) continue;
+              const p = a
+                .clone()
+                .lerp(vertices[i + k], d)
+                .subScalar(0.5);
+              if (!points.some((q) => q.distanceTo(p) < 1e-8)) points.push(p);
+            }
+        const angle = (p) => Math.atan2(p.dot(v), p.dot(u));
+        return points.sort((a, b) => angle(a) - angle(b));
+      }
+      function measure(P) {
+        return (
+          Math.abs(
+            P.reduce(
+              (s, p, i) =>
+                s +
+                p
+                  .clone()
+                  .cross(P[(i + 1) % P.length])
+                  .dot(n),
+              0,
+            ),
+          ) / 2
+        );
+      }
+      function render() {
+        renderer?.render(scene, camera);
+      }
+      function update() {
+        const t = Number(el('slice').value) / 100,
+          P = cut(t);
+        while (group.children.length) {
+          const obj = group.children[0];
+          group.remove(obj);
+          obj.geometry.dispose();
+        }
+        if (P.length > 2) {
+          const geo = new T.BufferGeometry().setFromPoints(P);
+          geo.setIndex(P.slice(2).flatMap((_, i) => [0, i + 1, i + 2]));
+          group.add(
+            new T.Mesh(geo, meshMaterial),
+            new T.LineLoop(new T.BufferGeometry().setFromPoints(P), edgeMaterial),
+          );
+        }
+        for (const p of P) {
+          const dot = new T.Mesh(new T.SphereGeometry(0.024, 16, 12), dotMaterial);
+          dot.position.copy(p);
+          group.add(dot);
+        }
+        const xy = P.map((p) => [p.dot(u) * 119, -p.dot(v) * 119]);
+        el('flat').setAttribute('points', xy.join(' '));
+        el('dots').innerHTML = xy
+          .map(([x, y]) => '<circle r="4.5" fill="#0e4551" cx="' + x + '" cy="' + y + '"/>')
+          .join('');
+        el('val').textContent = 't = ' + t.toFixed(2);
+        el('area').textContent = measure(P).toFixed(4);
+        el('shape').textContent =
+          P.length === 1
+            ? '一个点'
+            : P.length === 3
+              ? '等边三角形'
+              : t === 1.5
+                ? '正六边形'
+                : '六边形';
+        el('observation').textContent =
+          P.length === 1
+            ? '切面刚好接触顶点，面积为零。'
+            : P.length === 3
+              ? '找到三个交点。把切面移向中心，观察顶点如何分开。'
+              : t === 1.5
+                ? '六个交点均在棱的中点。换个角度看，截形变了吗？'
+                : '数一数六条边。为什么相邻两条边的长度不同？';
+        document
+          .querySelectorAll('[data-t]')
+          .forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.t) === t * 100));
+        render();
+      }
+      function size() {
+        const w = stage.clientWidth,
+          h = stage.clientHeight;
+        camera.aspect = w / h;
+        camera.fov =
+          (2 * Math.atan(Math.tan((17 * Math.PI) / 180) / Math.min(1, w / h)) * 180) / Math.PI;
+        camera.updateProjectionMatrix();
+        renderer?.setSize(w, h, false);
+        render();
+      }
+      stage.addEventListener('keydown', (e) => {
+        const pos = new T.Spherical().setFromVector3(camera.position);
+        switch (e.key) {
+          case 'ArrowLeft':
+            pos.theta -= 0.18;
+            break;
+          case 'ArrowRight':
+            pos.theta += 0.18;
+            break;
+          case 'ArrowUp':
+            pos.phi -= 0.18;
+            break;
+          case 'ArrowDown':
+            pos.phi += 0.18;
+            break;
+          case '=':
+          case '+':
+            pos.radius *= 0.9;
+            break;
+          case '-':
+            pos.radius *= 1.1;
+            break;
+          default:
+            return;
+        }
+        e.preventDefault();
+        pos.phi = T.MathUtils.clamp(pos.phi, 0.01, Math.PI - 0.01);
+        camera.position.setFromSpherical(pos);
+        controls.update();
+      });
+      controls.addEventListener('change', render);
+      new ResizeObserver(size).observe(stage);
+      el('slice').oninput = update;
+      document.querySelectorAll('[data-t]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            el('slice').value = b.dataset.t;
+            update();
+          }),
+      );
+      el('reset').onclick = () => {
+        controls.reset();
+        el('slice').value = 150;
+        update();
+      };
+      window.__openmaic3d = {
+        snapshot: () => ({
+          camera: { position: camera.position.toArray(), target: controls.target.toArray() },
+        }),
+      };
+      for (const [t, m, a] of [
+        [0, 1, 0],
+        [1, 3, Math.sqrt(3) / 2],
+        [1.5, 6, (3 * Math.sqrt(3)) / 4],
+        [2, 3, Math.sqrt(3) / 2],
+        [3, 1, 0],
+      ])
+        if (cut(t).length !== m || Math.abs(measure(cut(t)) - a) > 1e-7)
+          throw Error('截形自检失败');
+      size();
+      update();
+      window.__openmaicWaitForStaticRuntime = Promise.resolve();
+    </script>
+    <!-- The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+ -->
+  </body>
+</html>

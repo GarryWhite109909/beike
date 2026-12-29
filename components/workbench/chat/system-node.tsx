@@ -14,10 +14,11 @@
  * text with a provider error string in it (that is a log line).
  */
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Info, SquarePen } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, Info, RotateCw, SquarePen } from 'lucide-react';
 import type { ChatNode } from '@/lib/workbench/session-store';
 import { defaultWorkbenchTranslator, type WorkbenchTranslator } from '@/lib/i18n/workbench';
 import { useNewChatHost } from '@/lib/workbench/new-chat-host';
+import { useRetryHost } from '@/lib/workbench/retry-host';
 import { wbStyles as styles } from './chat-styles';
 import { presentSystemNotice, repeatLabel, repeatTitle } from './system-notice';
 
@@ -38,9 +39,11 @@ export function SystemNode({
 }) {
   const notice = presentSystemNotice(node, t);
   const [open, setOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   // The workspace publishes the action only while a conversation is mounted;
   // without it the notice still explains, it just cannot offer the exit.
   const startNewChat = useNewChatHost((s) => s.start);
+  const retry = useRetryHost((s) => s.retry);
   // `stopped` is the centered caption's tone and never reaches this component;
   // fall back to the neutral icon rather than rendering nothing.
   const tone = notice.tone === 'stopped' ? 'info' : notice.tone;
@@ -78,6 +81,22 @@ export function SystemNode({
           ) : null}
         </div>
         {notice.hint ? <p className={styles.systemNotice.hint}>{notice.hint}</p> : null}
+        {tone === 'error' && notice.action !== 'newChat' && retry ? (
+          <button
+            type="button"
+            data-testid="workbench-system-retry"
+            disabled={retrying}
+            onClick={() => {
+              if (retrying) return;
+              setRetrying(true);
+              void retry().finally(() => setRetrying(false));
+            }}
+            className={styles.systemNotice.action}
+          >
+            <RotateCw size={11} aria-hidden="true" />
+            {t('workbench.system.retryAction')}
+          </button>
+        ) : null}
         {notice.action === 'newChat' && startNewChat ? (
           <button
             type="button"

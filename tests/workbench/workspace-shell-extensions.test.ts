@@ -74,6 +74,9 @@ async function renderRail({
   const onOpenView = vi.fn();
   const onToggleCollapsed = vi.fn();
   const onOpenSearch = vi.fn();
+  const onOpenTabList = vi.fn();
+  const onOpenSkills = vi.fn();
+  const onComingSoon = vi.fn();
   const container = document.createElement('div');
   container.className = 'ws-root';
   document.body.append(container);
@@ -95,6 +98,14 @@ async function renderRail({
     onOpenSettings: vi.fn(),
     activeView,
     onOpenView,
+    tabCount: 3,
+    onOpenTabList,
+    onOpenSkills,
+    onComingSoon,
+    folders: [],
+    courses: [],
+    onOpenCourse: vi.fn(),
+    onCreateFolder: vi.fn(async () => {}),
     resizeHandle: null as ReactNode,
   });
   await act(async () => {
@@ -104,7 +115,7 @@ async function renderRail({
         : rail,
     );
   });
-  return { onOpenView, onToggleCollapsed, onOpenSearch };
+  return { onOpenView, onToggleCollapsed, onOpenSearch, onOpenTabList, onOpenSkills, onComingSoon };
 }
 
 async function openAccountMenu(): Promise<HTMLElement> {
@@ -139,6 +150,18 @@ describe('the rail’s destinations', () => {
     expect(byTestId('pro-nav-search-shortcut')?.textContent).toMatch(/K$/);
     await act(async () => byTestId('pro-nav-search')!.click());
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the tab list and the skills settings, and says what is not built yet', async () => {
+    const { onOpenTabList, onOpenSkills, onComingSoon } = await renderRail();
+    expect(byTestId('pro-nav-tab-count')?.textContent).toBe('3');
+    await act(async () => byTestId('pro-nav-tabs')!.click());
+    expect(onOpenTabList).toHaveBeenCalledTimes(1);
+    await act(async () => byTestId('pro-nav-skills')!.click());
+    expect(onOpenSkills).toHaveBeenCalledTimes(1);
+    await act(async () => byTestId('pro-nav-scheduled')!.click());
+    expect(onComingSoon).toHaveBeenCalledWith('定时');
+    expect(byTestId('pro-nav-scheduled')?.textContent).toContain('即将上线');
   });
 
   it('states the new-chat shortcut on its button', async () => {
@@ -196,9 +219,14 @@ describe('the host extension slots', () => {
       ...document.querySelectorAll('[data-testid="pro-nav-destinations"] > [data-testid]'),
     ].map((el) => el.getAttribute('data-testid'));
     expect(items).toEqual([
-      'pro-nav-search',
-      'pro-nav-my-courses',
+      'pro-workspace-new-session',
+      'pro-nav-tabs',
+      'pro-nav-skills',
+      'pro-nav-scheduled',
       'pro-nav-library',
+      'pro-nav-my-courses',
+      'pro-nav-browser',
+      'pro-nav-search',
       'pro-nav-host-gallery',
       'pro-nav-host-help',
     ]);

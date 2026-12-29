@@ -1530,3 +1530,107 @@ describe('listSkills loads all built-in skills via normalizing env', () => {
     }
   });
 });
+
+/**
+ * The four teacher high-frequency skills. Each one exists because a survey of
+ * teachers put it at the top of the wish list (命题组卷、作业批改与评语、课标对齐、
+ * 理科公式与实验), and each carries a rule that a plain answer gets wrong.
+ */
+describe('teacher high-frequency skills', () => {
+  const SHIPPED = [
+    { id: 'exam-authoring', title: '命题与组卷' },
+    { id: 'homework-grading', title: '作业批改与评语' },
+    { id: 'curriculum-alignment', title: '课标对齐与检索' },
+    { id: 'science-formula-lab', title: '理科公式与实验' },
+  ] as const;
+
+  it('ships all four as discoverable builtin skills with a Chinese display name', async () => {
+    const all = await listSkills();
+    const block = availableSkillsPromptBlock(all);
+    for (const { id, title } of SHIPPED) {
+      const skill = all.find((candidate) => candidate.id === id);
+      expect(skill, id).toMatchObject({ name: id, title, source: 'builtin' });
+      expect(skill?.description.length, id).toBeGreaterThan(20);
+      expect(block, id).toContain(`<name>${id}</name>`);
+    }
+  });
+
+  it('ships none of them as a course-structure skill', async () => {
+    for (const { id } of SHIPPED) {
+      expect((await findSkill(id))?.constraints, id).toBeNull();
+      expect(
+        existsSync(join(process.cwd(), 'skills/agent-runtime', id, 'outline-constraints.json')),
+        id,
+      ).toBe(false);
+    }
+  });
+
+  it('makes exam authoring start from the specification table, not from items', async () => {
+    const skill = (await findSkill('exam-authoring'))!;
+    for (const rule of [
+      '双向细目表',
+      '评分标准',
+      '需教师确认',
+      '不是测量结果',
+      '自检',
+      '`stage-design`',
+      'references/quiz.md',
+      '`learning-diagnosis`',
+      '`curriculum-alignment`',
+      '`science-formula-lab`',
+    ]) {
+      expect(skill.content, rule).toContain(rule);
+    }
+    expect(skill.description).toContain('双向细目表');
+  });
+
+  it('makes grading refuse to invent a student answer and keep names private', async () => {
+    const skill = (await findSkill('homework-grading'))!;
+    for (const rule of [
+      '评分点',
+      '待确认',
+      '隐私',
+      '不要凭题目自行编造学生的作答',
+      '`list_materials`',
+      '`extract_material`',
+      '`wait_for_materials`',
+      '`read_material`',
+      '`learning-diagnosis`',
+    ]) {
+      expect(skill.content, rule).toContain(rule);
+    }
+  });
+
+  it('makes alignment never invent a standard clause', async () => {
+    const skill = (await findSkill('curriculum-alignment'))!;
+    for (const rule of [
+      '不编造',
+      '未检索到对应条目',
+      '2022 年版',
+      '2017 年版 2020 年修订',
+      'moe.gov.cn',
+      '`web_search`',
+      '`fetch_url`',
+      '`read_material`',
+      '`k12-core-literacy-planning`',
+    ]) {
+      expect(skill.content, rule).toContain(rule);
+    }
+  });
+
+  it('makes the science skill verify every derivation and name its limits', async () => {
+    const skill = (await findSkill('science-formula-lab'))!;
+    for (const rule of [
+      '量纲',
+      '有效数字',
+      '控制变量',
+      '误差',
+      '适用条件',
+      '`interactive-lab`',
+      '`fact-check`',
+      '`exam-authoring`',
+    ]) {
+      expect(skill.content, rule).toContain(rule);
+    }
+  });
+});

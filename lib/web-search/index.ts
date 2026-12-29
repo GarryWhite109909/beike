@@ -7,50 +7,75 @@ import { searchWithClaude } from './claude';
 import { searchWithDeepSeek } from './deepseek';
 import { searchWithDoubao } from './doubao';
 import { searchWithExa } from './exa';
+import { filterSourcesByFreshness } from './freshness';
 import { searchWithFirecrawl } from './firecrawl';
 import { searchWithKimi } from './kimi';
 import { searchWithMiniMax } from './minimax';
 import { searchWithSearxng } from './searxng';
 import { searchWithTavily } from './tavily';
-import type { WebSearchResult } from '@/lib/types/web-search';
+import type { WebSearchFreshness, WebSearchResult } from '@/lib/types/web-search';
 import type { WebSearchProviderId } from './types';
 
 export { formatSearchResultsAsContext } from './format';
+export { filterSourcesByFreshness, freshnessStartDate, isWebSearchFreshness } from './freshness';
 
 export async function searchWeb(params: {
   providerId: WebSearchProviderId;
   query: string;
   apiKey?: string;
   maxResults?: number;
+  freshness?: WebSearchFreshness;
   baseUrl?: string;
   claudeModelId?: string;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
-  const { providerId, query, apiKey = '', maxResults, baseUrl, claudeModelId, signal } = params;
+  const {
+    providerId,
+    query,
+    apiKey = '',
+    maxResults,
+    freshness,
+    baseUrl,
+    claudeModelId,
+    signal,
+  } = params;
 
   const abortOptions = signal ? { signal } : {};
+  const freshOptions = freshness ? { freshness } : {};
 
+  let result: WebSearchResult;
   switch (providerId) {
     case 'baidu':
-      return searchWithBaidu({
+      result = await searchWithBaidu({
         query,
         apiKey,
         maxResults,
         baseUrl,
         ...abortOptions,
       });
+      break;
     case 'bocha':
-      return searchWithBocha({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithBocha({
+        query,
+        apiKey,
+        maxResults,
+        baseUrl,
+        ...freshOptions,
+        ...abortOptions,
+      });
+      break;
     case 'brave':
-      return searchWithBrave({
+      result = await searchWithBrave({
         query,
         apiKey: apiKey || undefined,
         maxResults,
         baseUrl,
+        ...freshOptions,
         ...abortOptions,
       });
+      break;
     case 'claude':
-      return searchWithClaude({
+      result = await searchWithClaude({
         query,
         apiKey,
         modelId: claudeModelId,
@@ -58,25 +83,61 @@ export async function searchWeb(params: {
         maxResults,
         ...abortOptions,
       });
+      break;
     case 'deepseek':
-      return searchWithDeepSeek({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithDeepSeek({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      break;
     case 'doubao':
-      return searchWithDoubao({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithDoubao({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      break;
     case 'exa':
-      return searchWithExa({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithExa({
+        query,
+        apiKey,
+        maxResults,
+        baseUrl,
+        ...freshOptions,
+        ...abortOptions,
+      });
+      break;
     case 'firecrawl':
-      return searchWithFirecrawl({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithFirecrawl({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      break;
     case 'kimi':
-      return searchWithKimi({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithKimi({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      break;
     case 'minimax':
-      return searchWithMiniMax({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithMiniMax({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      break;
     case 'searxng':
-      return searchWithSearxng({ query, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithSearxng({
+        query,
+        maxResults,
+        baseUrl,
+        ...freshOptions,
+        ...abortOptions,
+      });
+      break;
     case 'tavily':
-      return searchWithTavily({ query, apiKey, maxResults, baseUrl, ...abortOptions });
+      result = await searchWithTavily({
+        query,
+        apiKey,
+        maxResults,
+        baseUrl,
+        ...freshOptions,
+        ...abortOptions,
+      });
+      break;
     default: {
       const exhaustive: never = providerId;
       throw new Error(`Unsupported web search provider: ${exhaustive}`);
     }
   }
+
+  // Providers that do not filter by date natively still report publication
+  // dates (DeepSeek, Doubao, MiniMax, ...); drop clearly stale hits here.
+  if (freshness) {
+    return { ...result, sources: filterSourcesByFreshness(result.sources, freshness) };
+  }
+  return result;
 }

@@ -1,3 +1,4 @@
+import { lessonExample } from '@/lib/server/agent-runtime/launch-guidance';
 /**
  * Outline: plan a course's scenes from the requirements, the material and
  * the research, streaming each scene outline as the model writes it. The
@@ -567,6 +568,9 @@ async function prepareOutline(
     throw new StepRefusal<OutlineRefusal>('prompt-unavailable', 'Prompt template not found');
   }
 
+  const example =
+    requirements.lessonReference && lessonExample('lesson-' + requirements.lessonReference);
+  if (example) prompts = { ...prompts, system: prompts.system + '\n' + example };
   ctx.log.info(
     `Generating outlines: "${requirements.requirement.substring(0, 50)}" [model=${modelString}]`,
   );

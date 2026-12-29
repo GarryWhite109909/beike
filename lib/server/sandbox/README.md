@@ -439,7 +439,9 @@ imply access to the entire sandbox filesystem; they are not a teaching-policy bo
 
 The factory supplies file read/write and command start/status/cancel. Tool call IDs map
 stably to command IDs within the host session, avoiding double execution on replay.
-File reads are paged; model-visible output is capped and marked untrusted. Cancellation of
+`sandbox_run` accepts an optional `waitMs` (0–30000) that polls the already-started command
+before returning; output projection keeps the beginning and end of long stdout/stderr
+with an omission count. File reads are paged; model-visible output is capped and marked untrusted. Cancellation of
 an agent turn does not cancel already-started commands. The existing Agent runner adds these tools only to sessions with an explicit owner grant.
 `POST …/:id/agent-session` takes `{sessionId, allowWrites, allowCommands}`. The service
 checks session ownership and a running environment, then stores a one-hour delegation.

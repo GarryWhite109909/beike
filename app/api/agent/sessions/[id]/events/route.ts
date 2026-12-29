@@ -36,6 +36,7 @@ import type { PersistedAgentSessionEvent } from '@openmaic/storage';
 import type { NextRequest } from 'next/server';
 
 import { HOST_AGENT_LIFECYCLE as LIFECYCLE } from '@/lib/agent-runtime/lifecycle';
+import { taskProgressFrame } from '@/lib/agent-runtime/task-progress';
 import { isAgentRuntimeConfigured } from '@/lib/config/feature-flags';
 import { subscribeAgentEventWakeup } from '@/lib/server/agent-runtime/event-notify-bus';
 import { authenticateRequestOwner } from '@/lib/server/identity/with-owner';
@@ -161,6 +162,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             !write(
               `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify({
                 ...event,
+                ...(event.type === LIFECYCLE.subagentTaskState
+                  ? { data: taskProgressFrame(event.data, id) }
+                  : {}),
                 // A degraded catch-up set `backlogDone` without draining, so
                 // events arriving while recovering are still history: keep
                 // labelling them backlog until the real signal goes out.

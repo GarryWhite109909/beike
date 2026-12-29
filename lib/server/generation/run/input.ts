@@ -1,3 +1,4 @@
+import { lessons } from '@/components/educator/lessons';
 /**
  * The bodies of `POST /api/generation-runs` and its commands, read under a
  * byte cap and checked into their typed shapes. A failure's message is
@@ -121,6 +122,9 @@ export function parseRunInput(raw: unknown): Parsed<GenerationRunInput> {
     if (materialIds.length > MAX_CLASSROOM_MATERIALS) return { ok: false, message: invalid };
   }
 
+  const lessonReference = lessons.find((lesson) => lesson.id === body.lessonReference)?.id;
+  if (body.lessonReference !== undefined && !lessonReference)
+    return { ok: false, message: 'Unknown lesson reference' };
   const interactive = optionalBoolean(body.interactive, 'interactive');
   if (!interactive.ok) return interactive;
   const taskEngine = optionalBoolean(body.taskEngine, 'taskEngine');
@@ -205,6 +209,7 @@ export function parseRunInput(raw: unknown): Parsed<GenerationRunInput> {
     ok: true,
     value: {
       requirement,
+      ...(lessonReference ? { lessonReference } : {}),
       materialIds,
       interactive: interactive.value,
       taskEngine: taskEngine.value,

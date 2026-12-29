@@ -36,11 +36,13 @@ export function stackPosition(index: number, total: number): ToolStackPosition {
 export function ActivityGroup({
   nodes,
   plan = [],
+  sessionId,
   ongoing = false,
   t = defaultWorkbenchTranslator,
 }: {
   nodes: ChatNode[];
   plan?: PlannedPage[];
+  sessionId?: string | null;
   /** The turn is still going and this is where it has got to. */
   ongoing?: boolean;
   t?: WorkbenchTranslator;
@@ -124,6 +126,7 @@ export function ActivityGroup({
                 key={node.key}
                 node={node}
                 plan={plan}
+                sessionId={sessionId}
                 stackPosition={stackPosition(index, bars.length)}
                 t={t}
               />

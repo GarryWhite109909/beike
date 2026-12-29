@@ -321,7 +321,7 @@ describe('web_search runner registration', () => {
     { vision: false, expectedRegistered: false },
     { vision: undefined, expectedRegistered: false },
   ])(
-    'gates render_scene_preview and its prompt sentence on vision=$vision when render service is healthy',
+    'gates render_scene_preview in general work on vision=$vision when render service is healthy',
     async ({ vision, expectedRegistered }) => {
       vi.stubEnv('RENDER_SERVICE_URL', 'http://render-service:9000');
       const healthSpy = vi
@@ -344,7 +344,9 @@ describe('web_search runner registration', () => {
         if (expectedRegistered) {
           expect(names).toContain('render_scene_preview');
           expect(options.allowedToolNames?.has('render_scene_preview')).toBe(true);
-          expect(options.systemPrompt).toContain(renderScenePreviewPromptBlock());
+          // A generic conversation keeps the tool available without classroom instructions.
+          expect(options.systemPrompt).not.toContain(renderScenePreviewPromptBlock());
+          expect(options.systemPrompt).toContain('publish_file');
         } else {
           expect(names).not.toContain('render_scene_preview');
           expect(options.allowedToolNames?.has('render_scene_preview')).toBe(false);
@@ -368,7 +370,12 @@ describe('web_search runner registration', () => {
 
     expect(options.tools.map((tool) => tool.name)).toEqual([
       'ask_user',
+      'publish_file',
+      'inspect_file',
+      'revise_file',
+      'workspace_file',
       'web_search',
+      'image_search',
       'create_skill',
       'read_skill',
       'patch_skill',
@@ -377,6 +384,7 @@ describe('web_search runner registration', () => {
       'list_scenes',
       'generate_actions',
       'duplicate_scene',
+      'audit_slide_layout',
       'import_pptx',
       'edit_deck',
       'use_material_media',
@@ -409,6 +417,7 @@ describe('web_search runner registration', () => {
     ]);
     expect([...(options.allowedToolNames ?? [])].sort()).toEqual([
       'ask_user',
+      'audit_slide_layout',
       'clip_audio',
       'create_folder',
       'create_material_folder',
@@ -421,7 +430,9 @@ describe('web_search runner registration', () => {
       'generate_actions',
       'generate_scene',
       'grep_stage',
+      'image_search',
       'import_pptx',
+      'inspect_file',
       'list_folder_stages',
       'list_material_folders',
       'list_materials',
@@ -431,6 +442,7 @@ describe('web_search runner registration', () => {
       'move_to_folder',
       'patch_skill',
       'patch_stage',
+      'publish_file',
       'read_chat',
       'read_classroom',
       'read_material',
@@ -440,6 +452,7 @@ describe('web_search runner registration', () => {
       'rename_material',
       'rename_material_folder',
       'rename_stage',
+      'revise_file',
       'search_chats',
       'search_classrooms',
       'search_material',
@@ -447,6 +460,7 @@ describe('web_search runner registration', () => {
       'use_material_media',
       'wait_for_materials',
       'web_search',
+      'workspace_file',
     ]);
     expect(options.systemPrompt).toContain('## Web search');
     expect(options.systemPrompt).toContain('web_search');
@@ -466,6 +480,11 @@ describe('web_search runner registration', () => {
 
     expect(options.tools.map((tool) => tool.name)).toEqual([
       'ask_user',
+      'publish_file',
+      'inspect_file',
+      'revise_file',
+      'workspace_file',
+      'image_search',
       'create_skill',
       'read_skill',
       'patch_skill',
@@ -474,6 +493,7 @@ describe('web_search runner registration', () => {
       'list_scenes',
       'generate_actions',
       'duplicate_scene',
+      'audit_slide_layout',
       'import_pptx',
       'edit_deck',
       'use_material_media',
@@ -506,6 +526,7 @@ describe('web_search runner registration', () => {
     ]);
     expect([...(options.allowedToolNames ?? [])].sort()).toEqual([
       'ask_user',
+      'audit_slide_layout',
       'clip_audio',
       'create_folder',
       'create_material_folder',
@@ -518,7 +539,9 @@ describe('web_search runner registration', () => {
       'generate_actions',
       'generate_scene',
       'grep_stage',
+      'image_search',
       'import_pptx',
+      'inspect_file',
       'list_folder_stages',
       'list_material_folders',
       'list_materials',
@@ -528,6 +551,7 @@ describe('web_search runner registration', () => {
       'move_to_folder',
       'patch_skill',
       'patch_stage',
+      'publish_file',
       'read_chat',
       'read_classroom',
       'read_material',
@@ -537,12 +561,14 @@ describe('web_search runner registration', () => {
       'rename_material',
       'rename_material_folder',
       'rename_stage',
+      'revise_file',
       'search_chats',
       'search_classrooms',
       'search_material',
       'set_roster',
       'use_material_media',
       'wait_for_materials',
+      'workspace_file',
     ]);
     expect(options.systemPrompt).not.toContain('web_search');
     expect(options.systemPrompt).not.toContain('## Web search');

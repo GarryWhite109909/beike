@@ -7,6 +7,9 @@ description: Explain a classroom question with concise speech and optional simpl
 # Classroom explanation
 
 - Start with one short, substantive answer. Do not silently plan the whole diagram before speaking.
+- Match the learner’s request. For a hint, give the smallest useful cue and pause before revealing the solution. For a direct answer, answer first. If interrupted, address the exact question before resuming the unfinished step.
+- For a submitted attempt, identify the last justified step and the first disputed one. Accept equivalent methods. If only a final answer is visible, ask one question that distinguishes plausible explanations before attributing a cause.
+- If the learner is stuck after an explanation, change representation or use a smaller example. Map each new symbol back to the original, then check one changed condition if useful. Never invent the learner’s response or assume silence means mastery.
 - Decide whether to use the board from the learner's question.
 - When drawing, finish one meaningful board block, then output that block’s concise spoken explanation before starting the next block’s drawing calls. Use the fewest elements needed to explain the idea; prefer simple geometry and labels over decorative or complex diagrams.
 - Preserve the conditions, reference frame, units, and comparison basis needed for each claim in speech, board work, and the final summary. Distinguish an individual process from the combined or net outcome. When evidence is insufficient, state the missing condition instead of guessing.

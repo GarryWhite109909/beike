@@ -22,6 +22,7 @@ import {
 } from './hosted-interactive-libraries.js';
 import { katexPreviewStylesheet } from './preview-katex.js';
 import { UNTRUSTED_HTML_CSP, injectUntrustedHtmlCsp } from './untrusted-html-csp.js';
+import { config } from './config.js';
 import {
   collectInteractiveRuntimeErrors,
   replayInteractiveActions,
@@ -63,6 +64,13 @@ export type InteractiveRuntimeRequest = PreviewRequest & {
 export class PreviewTimeoutError extends Error {}
 
 const PREVIEW_PROTOCOL_TIMEOUT_BUFFER_MS = 1_000;
+const PREVIEW_CHROMIUM_BASE_ARGS = ['--no-sandbox', '--disable-dev-shm-usage'];
+/**
+ * Preview Chromium runs headless without a GPU. Without the software
+ * rasteriser a 3D page finds no WebGL context, prints its own error overlay,
+ * and still passes every check that does not look at pixels.
+ */
+const PREVIEW_WEBGL_ARGS = ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'];
 const BROWSER_CLOSE_GRACE_MS = 250;
 
 function escapeAttribute(value: string): string {
@@ -403,7 +411,7 @@ export async function waitForDocumentAssets(document: AssetDocument): Promise<vo
 }
 
 /** Wait for the embedded document to finish loading. */
-async function loadedInteractiveFrame(page: Page): Promise<Frame> {
+export async function loadedInteractiveFrame(page: Page): Promise<Frame> {
   const iframe = await page.waitForSelector('iframe');
   const frame = await iframe?.contentFrame();
   if (!frame) throw new Error('Interactive preview iframe did not load');
@@ -663,7 +671,7 @@ export class ChromiumPreviewRenderer implements PreviewRenderer {
     );
   }
 
-  private async withPreviewPage<T>(
+  async withPreviewPage<T>(
     request: PreviewRequest,
     run: (page: Page) => Promise<T>,
     libraries?: HostedInteractiveLibraries,
@@ -683,7 +691,11 @@ export class ChromiumPreviewRenderer implements PreviewRenderer {
         signal: request.signal,
         timeout: request.deadlineMs,
         protocolTimeout: request.deadlineMs + PREVIEW_PROTOCOL_TIMEOUT_BUFFER_MS,
-        args: ['--no-sandbox', '--disable-dev-shm-usage'],
+        args: [
+          ...PREVIEW_CHROMIUM_BASE_ARGS,
+          ...(config.previewWebgl ? PREVIEW_WEBGL_ARGS : []),
+          ...config.previewChromiumArgs,
+        ],
       }),
       request.signal,
     );

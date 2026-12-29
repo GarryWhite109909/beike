@@ -112,9 +112,12 @@ export function WorkspaceSearchPalette({
   onOpenSettings,
   coursesView,
   libraryView,
+  initialQuery = '',
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /** What the palette opens with (the new-tab page's field passes its text on). */
+  readonly initialQuery?: string;
   readonly sessions: readonly ProHomeSessionItem[];
   readonly courses: readonly SearchCourse[];
   readonly folders: readonly SearchFolder[];
@@ -134,7 +137,7 @@ export function WorkspaceSearchPalette({
   // shows no hint below `md` (the element is hidden by CSS, which also keeps
   // the hint out of a screen reader's announcement there).
   const newChatHint = shortcutLabel('newChat', useIsMac()).label;
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const trimmed = query.trim();
 
   // ── Materials: asked once typing settles ────────────────────────────

@@ -28,6 +28,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { ArrowDown, Clock3, Loader2, Send, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { useI18n } from '@/lib/hooks/use-i18n';
+import { TaskProgressPanel } from './chat/task-progress';
 import { WORKBENCH_CHAT_MIN_PX } from '@/lib/edit/contain-box';
 import { cn } from '@/lib/utils/cn';
 import {
@@ -115,6 +116,7 @@ import { type SeedCourseAsk, seedIsTitleOnlyChange } from '@/lib/workbench/draft
 import { pendingQuestion } from './chat/question-card-state';
 import { QuestionForm } from './chat/question-form';
 import { useQuestionHost } from '@/lib/workbench/question-host';
+import { useRetryHost } from '@/lib/workbench/retry-host';
 import { composerAnswerFor, type QuestionAnswer } from '@/lib/workbench/question-answer';
 import { sessionScopedKey } from '@/lib/workbench/request-scope';
 import { composerTakeover } from './chat/question-form-state';
@@ -245,6 +247,62 @@ export function WorkbenchChat({
   const chat = useWorkbenchStore((s) => s.chat);
   const status = useWorkbenchStore((s) => s.status);
   const plan = useWorkbenchStore((s) => s.plan);
+  const workSteps = useWorkbenchStore((s) => s.workSteps);
+  const backgroundTasks = useWorkbenchStore((s) => s.backgroundTasks);
+  const permissionRequests = useWorkbenchStore((s) => s.permissionRequests);
+  const setPermissionRequests = useWorkbenchStore((s) => s.setPermissionRequests);
+  const removePermissionRequest = useWorkbenchStore((s) => s.removePermissionRequest);
+  useEffect(() => {
+    if (!sessionId) return;
+    let active = true;
+    const reconcile = async () => {
+      try {
+        const response = await fetch(`/api/agent/sessions/${sessionId}/permissions`);
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          requests?: Array<{
+            requestId?: unknown;
+            toolName?: unknown;
+            contract?: { permission?: { reason?: unknown; riskLevel?: unknown } };
+          }>;
+        };
+        if (!active || !Array.isArray(payload.requests)) return;
+        const serverRequests = payload.requests.flatMap((request) => {
+          if (typeof request.requestId !== 'string' || typeof request.toolName !== 'string') return [];
+          return [{
+            requestId: request.requestId,
+            toolName: request.toolName,
+            reason: typeof request.contract?.permission?.reason === 'string' ? request.contract.permission.reason.slice(0, 300) : '',
+            riskLevel: typeof request.contract?.permission?.riskLevel === 'string' ? request.contract.permission.riskLevel : 'medium',
+          }];
+        });
+        // Keep an event-folded request while the control endpoint is briefly
+        // empty during a runner handoff. Clearing it here leaves a tool card
+        // spinning forever with no button to unblock it.
+        const current = useWorkbenchStore.getState().permissionRequests;
+        setPermissionRequests(serverRequests.length > 0 ? serverRequests : current);
+      } catch {
+        // The event stream remains the primary source. Reconciliation is best effort.
+      }
+    };
+    void reconcile();
+    const timer = window.setInterval(() => void reconcile(), 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [sessionId, setPermissionRequests]);
+  const answerPermission = useCallback(async (requestId: string, decision: 'allow' | 'deny') => {
+    if (!sessionId) return;
+    const response = await fetch(`/api/agent/sessions/${sessionId}/permissions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ requestId, decision }),
+    });
+    if (response.status === 409) {
+      removePermissionRequest(requestId);
+      toast.info(t('workbench.permission.stale'));
+      return;
+    }
+    if (!response.ok) toast.error(t('workbench.chat.sendFailed'));
+  }, [sessionId, t, removePermissionRequest]);
   const panelOpen = useWorkbenchStore((s) => s.panelOpen);
   const effectivePanelOpen = hosted ? adjacentPanelOpen : panelOpen;
   /**
@@ -1233,6 +1291,22 @@ export function WorkbenchChat({
     };
   }, [answerQuestion]);
 
+  // Publish the failed-run notice's retry follow-up. It is one ordinary user
+  // message sent through the same submit path as typing it, so history is not
+  // silently duplicated and the composer/stop state stays consistent.
+  const retryFailedRun = useCallback(async () => {
+    if (!canSend || busy) return false;
+    return (await submit(t('workbench.system.retryPrompt'), [], [], [])).accepted;
+  }, [busy, canSend, submit, t]);
+  useEffect(() => {
+    useRetryHost.getState().setRetry(retryFailedRun);
+    return () => {
+      if (useRetryHost.getState().retry === retryFailedRun) {
+        useRetryHost.getState().setRetry(null);
+      }
+    };
+  }, [retryFailedRun]);
+
   async function send() {
     // What is in the box IS the message — skill handles included — with each
     // `@` mention written out in full; the references go beside it as before.
@@ -1393,6 +1467,7 @@ export function WorkbenchChat({
                   <ChatTimeline
                     chat={displayedChat}
                     plan={displayedPlan}
+                    sessionId={sessionId}
                     turnActive={live}
                     onAnswer={answerQuestion}
                     dismissedQuestionKey={dismissedQuestionKey}
@@ -1413,6 +1488,34 @@ export function WorkbenchChat({
                 ) : showEmptyState ? (
                   <WorkbenchChatEmptyState t={t} />
                 ) : null}
+                {!catchingUp && sessionId && !retainedTranscript && (
+                  <>
+                  {permissionRequests.length > 0 && (
+                    <div className="my-3 space-y-2 rounded-xl border border-amber-400/60 bg-amber-50/70 p-3 text-sm dark:bg-amber-950/20" data-testid="permission-requests">
+                      <div className="font-medium">{t('workbench.permission.title')}</div>
+                      <div className="text-muted-foreground">{t('workbench.permission.description')}</div>
+                      {permissionRequests.map((request) => (
+                        <div key={request.requestId} className="space-y-2 rounded-lg border bg-background p-3">
+                          <div className="font-medium">{request.toolName}</div>
+                          {request.reason && <div className="text-xs text-muted-foreground">{request.reason}</div>}
+                          <div className="flex gap-2">
+                            <button type="button" className="rounded-md bg-primary px-3 py-1.5 text-primary-foreground" onClick={() => void answerPermission(request.requestId, 'allow')}>{t('workbench.permission.allow')}</button>
+                            <button type="button" className="rounded-md border px-3 py-1.5" onClick={() => void answerPermission(request.requestId, 'deny')}>{t('workbench.permission.deny')}</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <TaskProgressPanel
+                    key={sessionId}
+                    steps={workSteps}
+                    tasks={backgroundTasks}
+                    disabled={!canSend || busy || pendingSend || pendingStop || !!pending}
+                    onRequest={(text) => void submit(text, [], [], [])}
+                    t={t}
+                  />
+                  </>
+                )}
                 {queued && !catchingUp ? <QueuedNotice t={t} /> : null}
               </div>
             </div>

@@ -234,6 +234,7 @@ function CompactionDivider({ node, t }: { node: ChatNode; t: WorkbenchTranslator
 function ChatNodeView({
   node,
   plan,
+  sessionId,
   onAnswer,
   onRevive,
   collapsedQuestion = false,
@@ -246,6 +247,7 @@ function ChatNodeView({
   /** Courses that get no card under this text (`courseCardExclusions`). */
   excludeCourseCards?: ReadonlySet<string>;
   plan: PlannedPage[];
+  sessionId?: string | null;
   onAnswer?: ChatAnswerHandler;
   onRevive?: (freeText?: boolean) => void;
   collapsedQuestion?: boolean;
@@ -301,6 +303,7 @@ function ChatNodeView({
             text={node.text}
             streaming={node.streaming}
             excludeCourseCards={excludeCourseCards}
+            sessionId={sessionId}
           />
         </div>
       );
@@ -310,6 +313,7 @@ function ChatNodeView({
 export function ChatTimeline({
   chat,
   plan,
+  sessionId,
   onAnswer,
   dismissedQuestionKey,
   onReviveQuestion,
@@ -320,6 +324,7 @@ export function ChatTimeline({
 }: {
   chat: ChatNode[];
   plan: PlannedPage[];
+  sessionId?: string | null;
   /**
    * The host's send path, handed to question cards so a clicked option travels
    * the SAME route as a typed message (optimistic STOP state included) instead
@@ -361,6 +366,7 @@ export function ChatTimeline({
             key={row.key}
             nodes={row.group ?? [row.node!]}
             plan={plan}
+            sessionId={sessionId}
             ongoing={turnActive && index === liveIndex}
             t={t}
           />
@@ -369,6 +375,7 @@ export function ChatTimeline({
             key={row.key}
             node={row.node!}
             plan={plan}
+            sessionId={sessionId}
             repeat={row.repeat}
             excludeCourseCards={exclusions.get(row.node!.key)}
             t={t}

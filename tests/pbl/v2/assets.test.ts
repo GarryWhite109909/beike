@@ -13,7 +13,8 @@ describe('PBL v2 static assets', () => {
     expectPng('public/avatars/instructor.png');
   });
 
-  test('ships the OpenMAIC mark used in the workspace header', () => {
-    expectPng('public/openmaic-mark.png');
+  test('ships the product mark used in the workspace header', () => {
+    const svg = readFileSync('public/zhixu-mark.svg', 'utf8');
+    expect(svg.trimStart().startsWith('<svg')).toBe(true);
   });
 });

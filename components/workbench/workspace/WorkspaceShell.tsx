@@ -65,6 +65,9 @@ import { toast } from 'sonner';
 // The workspace's visual layer. Imported HERE rather than from `globals.css`
 // so it lands in this route's CSS chunk only — `/` must not receive it.
 import '../workspace-shell.css';
+// The tabbed shell's own layer — tab strip, sidebar navigation, start panel,
+// new-tab page, home feed — scoped under `.ws-root` like the one above.
+import '../workspace-chrome.css';
 import { useI18n } from '@/lib/hooks/use-i18n';
 import { useHomeDiscovery, type HomeDiscoveryState } from '@/lib/hooks/use-home-discovery';
 import {
@@ -91,6 +94,7 @@ import {
   useOnboardingPending,
 } from '@/lib/workbench/onboarding';
 import { usePromptSeed } from '@/lib/workbench/prompt-seed';
+import { getShowcaseSample } from '@/lib/showcase/samples';
 import { useAccessCodeGateOpen } from '@/components/access-code-guard';
 import { useTourViewport, WorkspaceTour, type TourEnd } from './WorkspaceTour';
 import { TOUR_STEPS, type TourView } from './tour-steps';
@@ -112,6 +116,7 @@ import {
   closeCourseTab,
   defaultNavCollapsed,
   NAV_COLLAPSED_STORAGE_KEY,
+  NEW_TAB_PANES,
   NO_COURSE_TABS,
   openCourseTab,
   openCourseTabs,
@@ -121,14 +126,32 @@ import {
   resolveWorkspaceRender,
   restoreCourseTabs,
   samePanes,
+  withBrowserUrl,
   withCourse,
   withView,
+  WORKSPACE_BROWSER_VIEW,
   WORKSPACE_COURSES_VIEW,
   WORKSPACE_LIBRARY_VIEW,
   withSession,
   type WorkspacePanes,
 } from '@/lib/workbench/workspace-panes';
 import { useWorkspacePaneNavigation } from '@/lib/workbench/use-workspace-pane-navigation';
+import {
+  activateWorkspaceTab,
+  activeWorkspaceTab,
+  addWorkspaceTab,
+  closeWorkspaceTab,
+  initialWorkspaceTabs,
+  MAX_WORKSPACE_TABS,
+  openWorkspaceTab,
+  readStoredWorkspaceTabs,
+  reconcileStoredTabs,
+  withActivePanes,
+  workspaceTabTitle,
+  writeStoredWorkspaceTabs,
+  type WorkspaceTab,
+  type WorkspaceTabLabels,
+} from '@/lib/workbench/workspace-tabs';
 import { readCourseTabsMemory, writeCourseTabsMemory } from '@/lib/workbench/workspace-course-tabs';
 import {
   forgetWorkspaceSession,
@@ -139,8 +162,14 @@ import {
 } from '@/lib/workbench/workspace-session-memory';
 import type { WorkbenchCourseSummary } from '@/lib/workbench/panel-context';
 import { useWorkbenchStore, type WorkbenchMaterial } from '@/lib/workbench/session-store';
+import { resetPreviewPanel, useDeliverablePreview } from '@/lib/workbench/deliverable-preview';
+import {PreviewControls} from './PreviewControls';
 import { renameWorkbenchSession } from '@/lib/workbench/session-store';
-import { commitSessionRename, createSessionRenameQueue } from '@/lib/workbench/session-title';
+import {
+  commitSessionRename,
+  createSessionRenameQueue,
+  workbenchSessionTitle,
+} from '@/lib/workbench/session-title';
 import type { ElementRef } from '@/lib/workbench/element-refs';
 import type { CourseRef } from '@/lib/workbench/course-refs';
 import { useStageFreshnessSync, useWorkbenchStream } from '@/lib/workbench/use-workbench-session';
@@ -152,8 +181,12 @@ import { pendingCourseRuns, runsByCourse } from '@/lib/generation-run-client/cou
 import { WorkspaceRail } from './WorkspaceRail';
 import { WorkspaceMobileBar, WorkspaceMobileDrawer } from './WorkspaceMobileBar';
 import { WorkspaceHome } from './WorkspaceHome';
+import { WorkspaceTabBar } from './WorkspaceTabBar';
+import { WorkspaceNewTabPage } from './WorkspaceNewTabPage';
+import { WorkspaceStartPanel } from './WorkspaceStartPanel';
 import { WorkspaceChatPane } from './WorkspaceChatPane';
 import { WorkspaceClassroomPane } from './WorkspaceClassroomPane';
+import { DeliverablePreviewPane } from './DeliverablePreviewPane';
 import { usePaneSteady } from './use-pane-steady';
 import {
   NO_PREVIEW_TAB,
@@ -168,9 +201,11 @@ import { PaneTab } from './PaneTab';
 import { ResizeHandle } from './ResizeHandle';
 import { useResizeDragOwner } from './resize-drag-owner';
 import { MaterialLibraryPage } from './MaterialLibraryPage';
+import { BrowserWorkspace } from '@/components/browser/BrowserWorkspace';
 import { WorkspaceCoursesPage } from './WorkspaceCoursesPage';
 import { WorkspaceSearchPalette } from './WorkspaceSearchPalette';
 import { SettingsDialog } from '@/components/settings';
+import type { SettingsSection } from '@/lib/types/settings';
 import { isMacPlatform, isNewChatShortcut, isSearchShortcut } from '@/lib/workbench/shortcuts';
 import type { LibraryMaterial } from '@/lib/workbench/material-library-client';
 import { hostPageItems, useWorkbenchShellExtensions } from '@/lib/workbench/shell-extensions';
@@ -179,6 +214,25 @@ import { pendingQuestion } from '@/components/workbench/chat/question-card-state
 import { FetchEventSource } from '@/lib/utils/fetch-event-source';
 
 const EMPTY_SESSIONS: ProHomeSessionItem[] = [];
+
+/**
+ * What a tab is called when nothing of its own names it. The copy lives here,
+ * in the UI layer: `lib/workbench` is data and holds no user-visible text.
+ */
+const TAB_LABELS: WorkspaceTabLabels = {
+  newTab: '新标签页',
+  browser: '浏览器',
+  library: '知识库',
+  courses: '我的课程',
+  page: '页面',
+  session: '对话',
+  course: '课堂',
+  home: '工作台',
+};
+
+/** Whether the start panel is open. The flag helper writes '1' for true, and
+ *  for this key true is open. */
+const START_PANEL_OPEN_STORAGE_KEY = 'openmaic:workspace:start-panel';
 
 const SESSION_LIST_TIMEOUT_MS = 15_000;
 // A shell is replaceable navigation UI, not a persistence boundary. Keeping the
@@ -222,6 +276,34 @@ export function WorkspaceShell() {
 function WorkspaceShellController({ initialPanes }: { readonly initialPanes: WorkspacePanes }) {
   const { t } = useI18n();
   const navigation = useWorkspacePaneNavigation(initialPanes);
+
+  /* ── Tabs ────────────────────────────────────────────────────────────
+     A tab is a snapshot of the panes; the live panes are the active tab's.
+     Switching tabs hands the target's snapshot to the live state, so deep
+     links, Back/Forward and an agent-created course keep working on whichever
+     tab is in front. The set is remembered across visits: a reload — or a bare
+     `/workspace` — comes back to the tabs that were open. */
+  const [tabsState, setTabsState] = useState(() => initialWorkspaceTabs(initialPanes));
+  const tabsRef = useRef(tabsState);
+  useLayoutEffect(() => {
+    tabsRef.current = tabsState;
+  }, [tabsState]);
+  const tabsHydrated = useRef(false);
+  useLayoutEffect(() => {
+    if (tabsHydrated.current) return;
+    tabsHydrated.current = true;
+    const stored = readStoredWorkspaceTabs();
+    if (!stored) return;
+    const next = reconcileStoredTabs(stored, initialPanes);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- storage is client-only; the first paint must match the server's
+    setTabsState(next);
+    const active = activeWorkspaceTab(next);
+    if (!samePanes(active.panes, initialPanes)) navigation.replace(active.panes);
+  }, [initialPanes, navigation]);
+  useEffect(() => {
+    if (!tabsHydrated.current) return;
+    writeStoredWorkspaceTabs(tabsState);
+  }, [tabsState]);
 
   // Discover-only: course management lives in the navigation tree.
   const courses = useHomeDiscovery({ mode: 'discover-only' });
@@ -307,6 +389,14 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     const dropMaterialSeed = () => {
       setMaterialSeed(null);
       setNewConversationRequested(false);
+      // Back and Forward are places, not tab edits: a tab already showing the
+      // entry they restore comes to the front, instead of the tab in front
+      // being overwritten with it.
+      const restored = readWorkspacePanes(new URLSearchParams(window.location.search));
+      setTabsState((state) => {
+        const match = state.tabs.find((tab) => samePanes(tab.panes, restored));
+        return match ? activateWorkspaceTab(state, match.id) : state;
+      });
     };
     window.addEventListener('popstate', dropMaterialSeed);
     return () => window.removeEventListener('popstate', dropMaterialSeed);
@@ -324,6 +414,13 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
   const chatWidth = useChatWidth();
 
   const panes = navigation.panes;
+  // The live panes ARE the active tab: whatever the teacher does in it — open
+  // a course, attach a conversation, follow a link — is written into its
+  // snapshot, so the tab they switch back to is the tab they left.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the tab set is a projection of the live panes, kept in step with them
+    setTabsState((state) => withActivePanes(state, panes));
+  }, [panes]);
   /**
    * Which visit to the home surface this is. Going from home to the knowledge
    * base page over it keeps the visit; every other move -- leaving the page,
@@ -390,7 +487,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
       rememberWorkspaceHome();
     }
   }, [panes.courseId, panes.sessionId]);
-  const [navDefault] = useState(() => defaultNavCollapsed(initialPanes));
+  const [navDefault] = useState(defaultNavCollapsed);
   const collapse = usePaneCollapse(navDefault);
   const [courseTabs, setCourseTabs] = useState(() => restoreCourseTabs(null, panes.courseId));
   /**
@@ -413,6 +510,8 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
   // attached to decides whether the middle column has a conversation at all, and
   // therefore feeds the layout.
   const attachedSessionId = useWorkbenchStore((s) => s.sessionId);
+  // A published file opened from a chat link replaces the right pane until closed.
+  const deliverablePreview = useDeliverablePreview();
 
   /* ── What sits beside an open course ─────────────────────────────────
      A course opened FROM a conversation keeps that conversation in the URL
@@ -439,6 +538,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
   const browsingCourse = courseChatBootstrap.kind === 'browse';
   /** The course an empty, not-yet-created conversation is sitting beside. */
   const draftCourseId = courseChatBootstrap.kind === 'draft' ? courseChatBootstrap.courseId : null;
+  const browserOpen = panes.view === WORKSPACE_BROWSER_VIEW;
 
   const render = useMemo(
     () =>
@@ -446,10 +546,15 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
         panes,
         collapse: collapse.value,
         playback: playbackOn,
-        draftConversation: draftCourseId !== null,
+        draftConversation: draftCourseId !== null || browserOpen,
       }),
-    [panes, collapse.value, draftCourseId, playbackOn],
+    [panes, collapse.value, draftCourseId, playbackOn, browserOpen],
   );
+
+  const previewScope = render.home ? '' : attachedSessionId ?? '';
+  const panel = deliverablePreview?.sessionId === previewScope ? deliverablePreview : null;
+  const deliverableOpen = !!panel?.visible && !render.view;
+  useEffect(()=>()=>resetPreviewPanel(),[previewScope]);
 
   /**
    * The viewport override, applied on top of the resolved render so the pure
@@ -495,12 +600,12 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
    * the whiteboard history on the way) for a course that never changed. The
    * tab beside it is the affordance; `display: none` is the mechanism.
    */
-  const chatMounted = panes.sessionId !== null || draftCourseId !== null;
+  const chatMounted = panes.sessionId !== null || draftCourseId !== null || browserOpen;
 
   // The right pane has two lifecycle states: content, or no pane. When it is
   // closed (or no course has ever been opened for this conversation), chat
   // owns the main column; there is no synthetic empty right-hand surface.
-  const chatFills = !classroomOpen;
+  const chatFills = !classroomOpen && !deliverableOpen && !browserOpen;
 
   const loadSessions = useCallback((showLoading = false) => {
     ownerSessionClient.current?.requestFullFetch(showLoading);
@@ -569,6 +674,89 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     },
     [navigation, panes],
   );
+
+  /* ── Tabs: what the strip's controls do ───────────────────────────── */
+
+  /** What a tab switch drops: the one-shot hand-overs that belong to a pane. */
+  const dropTransient = useCallback(() => {
+    setMaterialSeed(null);
+    setNewConversationRequested(false);
+    setDraftNamesCourse(false);
+  }, []);
+
+  const activateTab = useCallback(
+    (id: string) => {
+      const state = tabsRef.current;
+      if (id === state.activeTabId) return;
+      const target = state.tabs.find((tab) => tab.id === id);
+      if (!target) return;
+      setTabsState(activateWorkspaceTab(state, id));
+      dropTransient();
+      navigation.push(target.panes);
+    },
+    [dropTransient, navigation],
+  );
+
+  /**
+   * The "+" button: a blank tab, always a new one. The sidebar's and the
+   * start panel's "浏览器" (`openBrowserTab`) is the other kind of open — a
+   * place to go, which brings a new-tab page already open to the front.
+   */
+  const openNewTab = useCallback(() => {
+    const state = tabsRef.current;
+    const next = addWorkspaceTab(state, NEW_TAB_PANES);
+    if (next === state) {
+      toast.error(`最多同时打开 ${MAX_WORKSPACE_TABS} 个标签页`);
+      return;
+    }
+    setTabsState(next);
+    dropTransient();
+    navigation.push(NEW_TAB_PANES);
+  }, [dropTransient, navigation]);
+
+  const openBrowserTab = useCallback(() => {
+    const state = tabsRef.current;
+    const next = openWorkspaceTab(state, NEW_TAB_PANES);
+    if (next === state) return;
+    setTabsState(next);
+    dropTransient();
+    navigation.push(activeWorkspaceTab(next).panes);
+  }, [dropTransient, navigation]);
+
+  const closeTab = useCallback(
+    (id: string) => {
+      const state = tabsRef.current;
+      const wasActive = id === state.activeTabId;
+      const next = closeWorkspaceTab(state, id);
+      if (next === state) return;
+      setTabsState(next);
+      if (!wasActive) return;
+      dropTransient();
+      navigation.push(activeWorkspaceTab(next).panes);
+    },
+    [dropTransient, navigation],
+  );
+
+  const [tabListOpen, setTabListOpen] = useState(false);
+  const toggleTabList = useCallback(() => setTabListOpen((open) => !open), []);
+
+  /* ── The start panel ───────────────────────────────────────────────── */
+  const [startOpen, setStartOpen] = useState(false);
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- storage is client-only
+    setStartOpen(parseCollapsed(readFlag(START_PANEL_OPEN_STORAGE_KEY)));
+  }, []);
+  const toggleStart = useCallback(() => {
+    setStartOpen((open) => {
+      const next = !open;
+      writeFlag(START_PANEL_OPEN_STORAGE_KEY, next);
+      return next;
+    });
+  }, []);
+  /** An entry this deployment has no backend for: the button is there, and says so. */
+  const comingSoon = useCallback((label: string) => {
+    toast.info(`「${label}」即将上线`);
+  }, []);
 
   /**
    * Which visit to an empty conversation this is. Any other conversation or
@@ -828,23 +1016,52 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     [navigateInBackground],
   );
 
-  /** A rail destination (the knowledge base, my courses, a host page) takes the main area. */
+  /**
+   * A rail destination (the knowledge base, my courses, a host page) takes the
+   * main area; `null` leaves whatever page is up (the browser panel's own
+   * shortcut toggles it that way).
+   */
   const openView = useCallback(
-    (view: string) => {
+    (view: string | null) => {
       setMaterialSeed(null);
       goTo(withView(panes, view));
     },
     [goTo, panes],
   );
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        !event.ctrlKey ||
+        !event.shiftKey ||
+        event.key.toLowerCase() !== 'b'
+      ) {
+        return;
+      }
+      event.preventDefault();
+      openView(browserOpen ? null : WORKSPACE_BROWSER_VIEW);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [browserOpen, openView]);
+
   // ── Global search (⌘K / Ctrl K, or the rail's Search) ───────────────
   const [searchOpen, setSearchOpen] = useState(false);
+  /** What the palette opens with; the new-tab page's field passes its text on. */
+  const [searchQuery, setSearchQuery] = useState('');
+  const openSearch = useCallback((query = '') => {
+    setSearchQuery(query);
+    setSearchOpen(true);
+  }, []);
   /**
    * The model/provider settings dialog — the same component the classic home
    * opens from its header pill. The shell owns it: the account menu and the
    * search's Settings action both open it.
    */
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Which section the dialog opens on; the sidebar's "插件 + 技能" asks for skills. */
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
   /** The phone's navigation sheet (`WorkspaceMobileDrawer`): the rail, below `md`. */
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   useEffect(() => {
@@ -929,7 +1146,8 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     void seedGuideCourse(guideOption, courseList)
       .then(async (outcome) => {
         // `present`: a claim brought a guide course in after this list loaded.
-        if (outcome === 'created' || outcome === 'present') await reloadCourses();
+        if (outcome === 'created' || outcome === 'present' || outcome === 'refreshed')
+          await reloadCourses();
       })
       .catch(() => undefined)
       .finally(() => setSeededGeneration(generation));
@@ -941,6 +1159,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
   const guideSettled = guideOption === false || !!guideCourseId || guideSeedDone;
   const unknownView =
     !!panes.view &&
+    panes.view !== WORKSPACE_BROWSER_VIEW &&
     panes.view !== WORKSPACE_LIBRARY_VIEW &&
     panes.view !== WORKSPACE_COURSES_VIEW &&
     !hostPages.has(panes.view);
@@ -1062,6 +1281,36 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     setComposerReset((value) => value + 1);
   };
 
+  useEffect(() => {
+    const handleStartPrompt = (event: Event) => {
+      const prompt = (event as CustomEvent<string>).detail?.trim();
+      if (!prompt) return;
+      goHome();
+      promptSeeds.send(prompt);
+    };
+    window.addEventListener('zhixu:start-prompt', handleStartPrompt);
+    return () => window.removeEventListener('zhixu:start-prompt', handleStartPrompt);
+  }, [promptSeeds]);
+
+  // A showcase page's "用这个做一个" lands here with ?sample=<id>: fill the
+  // composer with that sample's request (editable, not sent) and drop the param.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sampleId = params.get('sample');
+    if (!sampleId) return;
+    params.delete('sample');
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + (query ? '?' + query : ''),
+    );
+    const sample = getShowcaseSample(sampleId);
+    if (!sample) return;
+    goHome();
+    promptSeeds.fill(sample.prompt);
+  }, [promptSeeds]);
+
   /* ── First-run tour ────────────────────────────────────────────────────
      Plays once, on the first desktop visit to home (and again from the
      account menu's "Getting started"). Once started it stays up while it
@@ -1130,7 +1379,19 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     collapse.expandChat();
     setMaterialSeed(null);
     // The teacher's own choice, so it also leaves the knowledge base page.
-    if (panes.courseId) {
+    if (panes.view === WORKSPACE_BROWSER_VIEW && panes.url) {
+      // …but not the browser: a page the teacher opened stays open, and the
+      // empty conversation takes the column beside it. A browser tab with no
+      // page is the new-tab page, whose "启动聊天" goes home.
+      if (panes.sessionId) {
+        navigation.push({
+          sessionId: null,
+          courseId: null,
+          view: WORKSPACE_BROWSER_VIEW,
+          url: panes.url,
+        });
+      }
+    } else if (panes.courseId) {
       if (panes.sessionId || panes.view) {
         navigation.push({ sessionId: null, courseId: panes.courseId });
       }
@@ -1209,6 +1470,27 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
       event.preventDefault();
       setSearchOpen(false);
       startNewConversationRef.current();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Alt+1..3: the start panel's first rows, from anywhere. Ctrl+digit is the
+  // browser's own tab switching, so the chord stays on Alt.
+  const startPanelActions = useRef({ startNewConversation, openView, openBrowserTab });
+  useLayoutEffect(() => {
+    startPanelActions.current = { startNewConversation, openView, openBrowserTab };
+  });
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey) return;
+      const digit = event.key === '1' ? 1 : event.key === '2' ? 2 : event.key === '3' ? 3 : 0;
+      if (!digit) return;
+      event.preventDefault();
+      const actions = startPanelActions.current;
+      if (digit === 1) actions.startNewConversation();
+      else if (digit === 2) actions.openView(WORKSPACE_LIBRARY_VIEW);
+      else actions.openBrowserTab();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -1642,6 +1924,48 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     ],
   );
 
+  const browserDraftConversation = useMemo(() => {
+    // A course beside the browser keeps its own draft, and an attached
+    // conversation is the real thing: neither needs one started from here.
+    if (!browserOpen || attachedSessionId || draftCourseId) return null;
+    return {
+      ownerKey: 'browser-draft',
+      start: async (message: {
+        readonly text: string;
+        readonly materials: readonly WorkbenchMaterial[];
+        readonly elementRefs: readonly ElementRef[];
+        readonly courseRefs: readonly CourseRef[];
+        readonly boundCourseId?: string;
+        readonly onCreated?: (sessionId: string) => void;
+      }) => {
+        const { boundCourseId, ...rest } = message;
+        const started = await startConversationWithFirstMessage({
+          ...(boundCourseId ? { stageId: boundCourseId } : {}),
+          ...rest,
+        });
+        loadSessions();
+        // Decided from the panes as they are when the message is answered, not
+        // as this render saw them: the page the teacher is on stays.
+        navigateInBackground((current) => withSession(current, started.sessionId), 'push');
+        message.onCreated?.(started.sessionId);
+        return {
+          accepted: true,
+          elementRefsAccepted: started.elementRefsAccepted,
+          courseRefsAccepted: started.courseRefsAccepted,
+        };
+      },
+    };
+  }, [attachedSessionId, browserOpen, draftCourseId, loadSessions, navigateInBackground]);
+  /**
+   * Which draft the middle column gets. Picked in a memo, not while rendering:
+   * both drafts close over live values, and a conditional read of one during
+   * render is what `react-hooks/refs` refuses.
+   */
+  const activeDraftConversation = useMemo(
+    () => (draftCourseId ? draftConversation : browserDraftConversation),
+    [browserDraftConversation, draftConversation, draftCourseId],
+  );
+
   // The owner list stream and attached conversation stream have independent
   // clocks. Project the attached fold onto its own row so `session_end` removes
   // the spinner even when that frame wins the race. The id fence matters during navigation:
@@ -2000,6 +2324,43 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
     fold.toggleRail();
   }, []);
 
+  /** Full-screen playback takes the whole viewport: no strip, no sidebar. */
+  const playbackFullscreen = classroomOpen && playbackOn;
+
+  /** The sidebar's destinations. The browser is a tab of its own, not a page laid over the current one. */
+  const openRailView = useCallback(
+    (view: string) => {
+      if (view === WORKSPACE_BROWSER_VIEW) openBrowserTab();
+      else openView(view);
+    },
+    [openBrowserTab, openView],
+  );
+  const openSkills = useCallback(() => {
+    setSettingsSection('skills');
+    setSettingsOpen(true);
+  }, []);
+
+  /** What a tab is called: the conversation's or the course's own name. */
+  const tabTitle = useCallback(
+    (tab: WorkspaceTab) => {
+      const snapshot = tab.panes;
+      const session = snapshot.sessionId
+        ? sessionsRef.current.find((item) => item.id === snapshot.sessionId)
+        : undefined;
+      const course = snapshot.courseId
+        ? courses.classrooms.find((item) => item.id === snapshot.courseId)
+        : undefined;
+      return workspaceTabTitle(tab, TAB_LABELS, {
+        session: session ? workbenchSessionTitle(session) : null,
+        course:
+          course?.name ??
+          (snapshot.courseId ? (loadedCourseNames.get(snapshot.courseId) ?? null) : null),
+        page: snapshot.view ? (hostPages.get(snapshot.view)?.label ?? null) : null,
+      });
+    },
+    [courses.classrooms, hostPages, loadedCourseNames],
+  );
+
   const homeKeyboardOpen =
     render.home && viewport?.scale === 1 && window.innerHeight - viewport.height > 100;
 
@@ -2016,6 +2377,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
             : `${chatOpen ? 'chat' : ''}${classroomOpen ? 'classroom' : ''}`
       }
       data-ws-pane-steady={paneSteady || undefined}
+      data-preview-expanded={deliverableOpen && panel?.expanded && !render.home && !narrow || undefined}
       // A column, so the phone's bar (`md:hidden`) sits over the panes; the panes
       // keep their own row underneath, exactly as before on wider screens.
       className="ws-root flex h-[100dvh] w-full flex-col overflow-hidden"
@@ -2031,7 +2393,21 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
         } as CSSProperties
       }
     >
-      {classroomOpen && playbackOn ? null : (
+      {playbackFullscreen ? null : (
+        <WorkspaceTabBar
+          tabs={tabsState.tabs}
+          activeTabId={tabsState.activeTabId}
+          titleFor={tabTitle}
+          onActivate={activateTab}
+          onClose={closeTab}
+          onNewTab={openNewTab}
+          listOpen={tabListOpen}
+          onToggleList={toggleTabList}
+          startOpen={startOpen}
+          onToggleStart={toggleStart}
+        />
+      )}
+      {playbackFullscreen ? null : (
         <>
           <WorkspaceMobileBar
             isHome={render.home}
@@ -2082,10 +2458,20 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
                 resetOnboarding('home');
                 goHome();
               }}
-              activeView={render.view}
+              activeView={panes.view ?? render.view}
               onOpenView={(view) => {
                 setMobileNavOpen(false);
-                openView(view);
+                openRailView(view);
+              }}
+              tabCount={tabsState.tabs.length}
+              onOpenTabList={() => setTabListOpen(true)}
+              onOpenSkills={openSkills}
+              onComingSoon={comingSoon}
+              folders={courses.folders}
+              courses={courses.classrooms}
+              onOpenCourse={(courseId) => browseCourse(courseId)}
+              onCreateFolder={async (name) => {
+                await courses.createFolder(name);
               }}
               resizeHandle={null}
             />
@@ -2095,13 +2481,21 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
       <div className="ws-pane-row flex min-h-0 w-full flex-1 overflow-hidden">
         {courses.importInput}
 
-        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+        <SettingsDialog
+          open={settingsOpen}
+          onOpenChange={setSettingsOpen}
+          initialSection={settingsSection}
+        />
 
         {/* Mounted only while open, so every opening starts from an empty query. */}
         {searchOpen ? (
           <WorkspaceSearchPalette
             open
-            onOpenChange={setSearchOpen}
+            initialQuery={searchQuery}
+            onOpenChange={(open) => {
+              setSearchOpen(open);
+              if (!open) setSearchQuery('');
+            }}
             sessions={visibleSessions}
             courses={courses.classrooms}
             folders={courses.folders}
@@ -2116,7 +2510,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
           />
         ) : null}
 
-        {classroomOpen && playbackOn ? null : (
+        {playbackFullscreen ? null : (
           <WorkspaceRail
             sessions={visibleSessions}
             sessionState={sessionState}
@@ -2138,8 +2532,18 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
               resetOnboarding('home');
               goHome();
             }}
-            activeView={render.view}
-            onOpenView={openView}
+            activeView={panes.view ?? render.view}
+            onOpenView={openRailView}
+            tabCount={tabsState.tabs.length}
+            onOpenTabList={() => setTabListOpen(true)}
+            onOpenSkills={openSkills}
+            onComingSoon={comingSoon}
+            folders={courses.folders}
+            courses={courses.classrooms}
+            onOpenCourse={(courseId) => browseCourse(courseId)}
+            onCreateFolder={async (name) => {
+              await courses.createFolder(name);
+            }}
             resizeHandle={
               <ResizeHandle
                 testId="pro-rail-resize-handle"
@@ -2186,16 +2590,17 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
 
         {chatOpen || chatMounted ? (
           <WorkspaceChatPane
+            previewControls={!deliverableOpen ? <PreviewControls sessionId={previewScope}/> : null}
             hidden={!chatOpen}
             covered={render.view !== null}
-            fill={chatFills && !previewPaneOpen}
+            fill={chatFills && !previewPaneOpen && !deliverableOpen}
             width={chatWidth.value}
             navigation={courseNavigation}
             materialSeed={materialSeed}
             onMaterialSeedConsumed={consumeMaterialSeed}
             newConversation={composerReset}
             conversation={panes.sessionId ?? (draftCourseId ? `draft:${draftCourseId}` : null)}
-            draftConversation={draftConversation}
+            draftConversation={activeDraftConversation}
             onStartNewChat={startChatOutOfBlockedStable}
             onRename={
               // Only a conversation that exists can be named. A draft one has no
@@ -2210,7 +2615,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
             // visible pane anyway.
             onCollapse={bothPanesOnScreen ? collapse.collapseChat : undefined}
             resizeHandle={
-              bothPanesOnScreen || previewPaneOpen ? (
+              bothPanesOnScreen || previewPaneOpen || deliverableOpen ? (
                 <ResizeHandle
                   testId="workspace-chat-resize-handle"
                   label={t('workspace.resizeChatAria')}
@@ -2226,10 +2631,12 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
           />
         ) : null}
 
+        {panel ? <DeliverablePreviewPane key={previewScope} hidden={!deliverableOpen} overlay={narrow || render.home} /> : null}
+
         {previewEligible ? (
           <WorkspaceRequestActivity
             onStateChange={setPreviewTab}
-            hidden={!previewShowing || collapse.value.classroom}
+            hidden={!previewShowing || collapse.value.classroom || deliverableOpen}
             onCollapse={collapse.collapseClassroom}
             closedKey={closedPreviewKey}
             onClose={closePreview}
@@ -2250,7 +2657,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
           <WorkspaceClassroomPane
             onMobileExit={goHomeStable}
             browser={classroomBrowser}
-            hidden={!classroomOpen || previewShowing}
+            hidden={!classroomOpen || previewShowing || deliverableOpen}
             readOnly={readOnlyCourse}
             // Not known yet is read-only too, but says nothing until it is known.
             readOnlyKnown={courseAccess !== 'unknown'}
@@ -2265,7 +2672,7 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
           />
         ) : null}
 
-        {classroomTab ? (
+        {classroomTab && !deliverableOpen ? (
           <PaneTab
             testId="workspace-classroom-reopen"
             label={t('workspace.expandClassroom')}
@@ -2274,6 +2681,11 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
           />
         ) : null}
 
+        {render.home && !browserOpen && !deliverableOpen ? (
+          <div className="fixed right-4 top-14 z-20 hidden md:block">
+            <PreviewControls sessionId="" />
+          </div>
+        ) : null}
         {render.home ? (
           <WorkspaceHome
             composerReset={composerReset}
@@ -2286,6 +2698,34 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
             onMaterialSeedConsumed={consumeMaterialSeed}
             promptSeed={promptSeeds.seed}
             onPromptSeedConsumed={promptSeeds.consume}
+          />
+        ) : null}
+
+        {browserOpen && !render.newTab ? (
+          <section
+            className={`min-w-0 flex-1 border-l bg-background${chatOpen ? ' md:max-w-[min(52vw,820px)]' : ''}`}
+            aria-label="浏览器面板"
+            data-testid="workspace-browser-pane"
+          >
+            <BrowserWorkspace
+              embedded
+              url={panes.url ?? null}
+              onUrlChange={(url) => goTo(withBrowserUrl(panes, url))}
+              onLeave={leaveView}
+              onOpenSideChat={startNewConversation}
+            />
+          </section>
+        ) : null}
+
+        {/* A tab with no page and nothing else open is the new-tab page. */}
+        {render.newTab ? (
+          <WorkspaceNewTabPage
+            onOpenUrl={(url) => goTo(withBrowserUrl(panes, url))}
+            onSearch={openSearch}
+            onStartChat={startNewConversation}
+            onOpenFiles={() => openView(WORKSPACE_LIBRARY_VIEW)}
+            onOpenCourses={() => openView(WORKSPACE_COURSES_VIEW)}
+            onComingSoon={comingSoon}
           />
         ) : null}
 
@@ -2314,8 +2754,17 @@ function WorkspaceShellController({ initialPanes }: { readonly initialPanes: Wor
             data-testid={`workspace-host-view-${render.view}`}
             className="ws-canvas relative flex min-w-0 flex-1 flex-col overflow-y-auto"
           >
-            {hostPages.get(render.view)?.render?.()}
+            {hostPages.get(render.view)?.render?.(leaveView)}
           </main>
+        ) : null}
+
+        {startOpen && !narrow && !playbackFullscreen ? (
+          <WorkspaceStartPanel
+            onStartChat={startNewConversation}
+            onOpenFiles={() => openView(WORKSPACE_LIBRARY_VIEW)}
+            onOpenBrowser={openBrowserTab}
+            onComingSoon={comingSoon}
+          />
         ) : null}
 
         {showTour && tourSteps.length > 0 ? (

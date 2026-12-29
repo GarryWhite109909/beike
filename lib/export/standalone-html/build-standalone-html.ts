@@ -19,6 +19,7 @@ import {
   buildClassroomExportSnapshot,
   classroomExportBaseName,
   type ClassroomExportSnapshot,
+  type InteractiveOfflineReport,
 } from '../use-export-classroom';
 import type { InlineReport } from '../inline-assets';
 import type { ClassroomManifest } from '../classroom-zip-types';
@@ -583,6 +584,8 @@ export interface StandaloneHtmlExport {
   unresolvedMedia: string[];
   /** Narration referenced by the classroom whose bytes resolved nowhere. */
   missingAudioCount: number;
+  /** Interactive pages that still need the network, and what was left external. */
+  interactiveOffline: InteractiveOfflineReport;
   /** Size of the file in bytes. */
   byteSize: number;
   /**
@@ -719,6 +722,7 @@ export async function buildStandaloneHtmlExport(
     inlineFailures: snapshot.inlineFailures,
     unresolvedMedia: unresolved,
     missingAudioCount: snapshot.missingAudioCount,
+    interactiveOffline: snapshot.interactiveOffline,
   };
 
   if (requested !== 'zip' && singleFileBytes === undefined) {

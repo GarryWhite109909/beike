@@ -112,8 +112,6 @@
       "upload": "スキルをアップロード",
       "uploadZip": "zipをアップロード",
       "uploadFolder": "フォルダをアップロード",
-      "officialDownload": "OpenMAIC公式スキル",
-      "officialDownloadDesc": "エージェント向けガイドSOP：このskillを他のエージェントワークスペースにインポートすれば、Live Demo の教室生成、ローカルデプロイ、キー設定、教室生成、二次開発などが利用できます。",
       "retry": "再試行",
       "errNotZip": "アップロードできるのはzipのみです",
       "errNoSkillMdZip": "アーカイブ内にSKILL.mdが見つかりません",
@@ -210,6 +208,7 @@
       "input": "入力",
       "error": "エラー",
       "result": "生の結果",
+      "images": "画像",
       "outline": "アウトライン",
       "process": "経過",
       "truncated": "結果が長いため省略しました"

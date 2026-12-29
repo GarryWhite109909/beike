@@ -13,6 +13,7 @@ export {
   generateSceneContent,
   generateWidgetContent,
   PBLGenerationError,
+  requestsVisualization3d,
   resolveImageIds,
 } from './scene-generator.js';
 export type {

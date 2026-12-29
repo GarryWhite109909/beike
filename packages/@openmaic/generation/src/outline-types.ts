@@ -58,7 +58,14 @@ export interface WidgetOutline {
   diagramType?: 'flowchart' | 'mindmap' | 'hierarchy' | 'system';
   language?: 'python' | 'javascript' | 'typescript' | 'java' | 'cpp';
   gameType?: 'quiz' | 'puzzle' | 'strategy' | 'card' | 'action';
-  visualizationType?: 'molecular' | 'solar' | 'anatomy' | 'geometry' | 'physics' | 'custom';
+  visualizationType?:
+    | 'molecular'
+    | 'solar'
+    | 'anatomy'
+    | 'geometry'
+    | 'physics'
+    | 'apparatus'
+    | 'custom';
   objects?: string[];
   interactions?: string[];
   procedureType?: 'repair' | 'assembly' | 'inspection' | 'operation' | 'custom';

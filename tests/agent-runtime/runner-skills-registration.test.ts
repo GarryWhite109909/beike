@@ -17,7 +17,8 @@
 import type { AgentEvent, AgentMessage, AgentTool, StreamFn } from '@earendil-works/pi-agent-core';
 import { InMemorySessionRepo, Session } from '@earendil-works/pi-agent-core';
 import type { ClaimedAgentSession, PersistedAgentSessionEvent } from '@openmaic/storage';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requestStateTail } from '@/lib/agent/runtime/request-state-tail';
 
 /** Point the real skill loader at a temp directory BEFORE config.ts loads. */
 const fixture = vi.hoisted(() => {
@@ -28,9 +29,16 @@ const fixture = vi.hoisted(() => {
   const { join } = require('node:path') as typeof import('node:path');
   /* eslint-enable @typescript-eslint/no-require-imports */
   const root = mkdtempSync(join(tmpdir(), 'skill-runner-'));
+  const previousConfig = process.env.OPENMAIC_CONFIG;
+  const previousSkillsDir = process.env.OPENMAIC_AGENT_SKILLS_DIR;
+  // Registration must not depend on credentials or media slots in the developer's deployment.
+  const config = join(root, 'test-models.yml');
+  writeFileSync(config, '{}\n');
+  process.env.OPENMAIC_CONFIG = config;
   for (const [name, body] of [
     ['pro-editing', 'Edit an EXISTING course.'],
     ['stage-design', 'Design a stage.'],
+    ['lesson-coach', 'PRIVATE PLANNING BODY'],
   ] as const) {
     mkdirSync(join(root, name), { recursive: true });
     writeFileSync(
@@ -40,10 +48,20 @@ const fixture = vi.hoisted(() => {
     );
   }
   process.env.OPENMAIC_AGENT_SKILLS_DIR = root;
-  return { root };
+  return { root, previousConfig, previousSkillsDir };
+});
+
+afterAll(async () => {
+  if (fixture.previousConfig === undefined) delete process.env.OPENMAIC_CONFIG;
+  else process.env.OPENMAIC_CONFIG = fixture.previousConfig;
+  if (fixture.previousSkillsDir === undefined) delete process.env.OPENMAIC_AGENT_SKILLS_DIR;
+  else process.env.OPENMAIC_AGENT_SKILLS_DIR = fixture.previousSkillsDir;
+  const { rm } = await import('node:fs/promises');
+  await rm(fixture.root, { recursive: true, force: true });
 });
 
 const mocks = vi.hoisted(() => ({
+  classify: vi.fn(),
   randomUUID: vi.fn(() => 'runner-test-uuid'),
   getAgentSessionStore: vi.fn(),
   getServerPersistenceProvider: vi.fn(),
@@ -55,6 +73,11 @@ const mocks = vi.hoisted(() => ({
   listUserSkills: vi.fn(),
   findUserSkillByRef: vi.fn(),
   patchUserSkill: vi.fn(),
+}));
+
+vi.mock('@/lib/ai/llm', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/ai/llm')>()),
+  callLLM: mocks.classify,
 }));
 
 vi.mock('node:crypto', async (importActual) => {
@@ -231,9 +254,11 @@ function makeFakeAgent(promptSpy: (input: unknown) => void): FakeAgent {
 
 interface BuildAgentOptions {
   streamFn: StreamFn;
+  convertToLlm: (messages: AgentMessage[]) => unknown;
   systemPrompt: string;
   tools: AgentTool[];
   allowedToolNames?: ReadonlySet<string>;
+  deferredTools?: { names: string[]; categories?: Record<string, string> };
 }
 
 beforeEach(() => {
@@ -258,6 +283,8 @@ beforeEach(() => {
 interface RunOutcome {
   options: BuildAgentOptions;
   promptedWith: unknown;
+  /** Wire-only host-state guidance captured when the agent was built. */
+  guidance: string;
   meta: ClaimedAgentSession;
   store: ReturnType<typeof makeStore>;
 }
@@ -276,9 +303,11 @@ async function runToBuildAgent(
   mocks.getAgentSessionStore.mockResolvedValue(store);
 
   let options: BuildAgentOptions | undefined;
+  let guidance = '';
   const promptedWith: unknown[] = [];
   mocks.buildAgent.mockImplementation((agentOptions: BuildAgentOptions) => {
     options = agentOptions;
+    guidance = guidanceOf(agentOptions);
     const agent = makeFakeAgent((input) => promptedWith.push(input));
     const prompt = agent.prompt;
     agent.prompt = async (input) => {
@@ -296,15 +325,79 @@ async function runToBuildAgent(
     WORKER_ID,
     expect.objectContaining({ status: 'succeeded' }),
   );
-  return { options: options!, promptedWith: promptedWith[0], meta, store };
+  return { options: options!, promptedWith: promptedWith[0], guidance, meta, store };
+}
+
+/**
+ * Per-turn guidance now rides the wire-only host-state tail so the system
+ * prompt stays byte-stable for prefix caching. Drive the runner's wrapped
+ * streamFn once and read the tail it attaches to the request context.
+ */
+function guidanceOf(options: BuildAgentOptions): string {
+  const wrappers = mocks.createCallLlmStreamFn.mock.results
+    .map((entry) => entry.value)
+    .filter((value): value is ReturnType<typeof vi.fn> => typeof value === 'function');
+  for (const wrapper of wrappers) wrapper.mockClear();
+  options.streamFn(
+    {} as never,
+    { systemPrompt: options.systemPrompt, messages: [], tools: options.tools } as never,
+    {} as never,
+  );
+  for (const wrapper of wrappers) {
+    const context = wrapper.mock.calls.at(-1)?.[1];
+    if (!context) continue;
+    const tail = requestStateTail(context as never);
+    if (tail) return tail;
+  }
+  return '';
 }
 
 describe('skills runner registration', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('routes low-frequency teaching tools through the deferred catalog and announces tool_search in the host-state tail', async () => {
+    const { options, guidance } = await runToBuildAgent();
+    const deferred = options.deferredTools;
+    expect(deferred).toBeDefined();
+    expect(deferred!.categories).toMatchObject({
+      generate_scene: 'course',
+      read_stage: 'course',
+      edit_deck: 'course',
+      create_stage: 'curriculum',
+      read_material: 'materials',
+      list_material_folders: 'materials',
+      set_roster: 'roster',
+      clip_audio: 'voice',
+      read_chat: 'history',
+    });
+    for (const core of [
+      'ask_user',
+      'publish_file',
+      'workspace_file',
+      'fetch_url',
+      'read_skill',
+      'read',
+    ]) {
+      expect(deferred!.names).not.toContain(core);
+    }
+    expect(deferred!.names).toEqual(expect.arrayContaining(['generate_scene', 'set_roster']));
+    expect(guidance).toContain('Deferred tool catalog');
+    expect(guidance).toContain('tool_search');
+  });
+
   it('registers the skill tools and the skill-scoped read tool, with a matching allowlist and prompt block', async () => {
+    // Pin the web baseline even on a developer desktop with the offline verifier installed.
+    vi.stubEnv('BEIKE_VERIFY_WORKER', undefined);
+    vi.stubEnv('BEIKE_DESKTOP_TOOLS', undefined);
     const { options } = await runToBuildAgent();
 
     expect(options.tools.map((tool) => tool.name)).toEqual([
       'ask_user',
+      'publish_file',
+      'inspect_file',
+      'revise_file',
+      'workspace_file',
+      'image_search',
       'create_skill',
       'read_skill',
       'patch_skill',
@@ -314,6 +407,7 @@ describe('skills runner registration', () => {
       'list_scenes',
       'generate_actions',
       'duplicate_scene',
+      'audit_slide_layout',
       'import_pptx',
       'edit_deck',
       'use_material_media',
@@ -346,6 +440,7 @@ describe('skills runner registration', () => {
     ]);
     expect([...(options.allowedToolNames ?? [])].sort()).toEqual([
       'ask_user',
+      'audit_slide_layout',
       'clip_audio',
       'create_folder',
       'create_material_folder',
@@ -358,7 +453,9 @@ describe('skills runner registration', () => {
       'generate_actions',
       'generate_scene',
       'grep_stage',
+      'image_search',
       'import_pptx',
+      'inspect_file',
       'list_folder_stages',
       'list_material_folders',
       'list_materials',
@@ -368,6 +465,7 @@ describe('skills runner registration', () => {
       'move_to_folder',
       'patch_skill',
       'patch_stage',
+      'publish_file',
       'read',
       'read_chat',
       'read_classroom',
@@ -378,16 +476,204 @@ describe('skills runner registration', () => {
       'rename_material',
       'rename_material_folder',
       'rename_stage',
+      'revise_file',
       'search_chats',
       'search_classrooms',
       'search_material',
       'set_roster',
       'use_material_media',
       'wait_for_materials',
+      'workspace_file',
     ]);
     expect(options.systemPrompt).toContain('<available_skills>');
     expect(options.systemPrompt).toContain('<name>pro-editing</name>');
     expect(options.systemPrompt).toContain('<name>stage-design</name>');
+  });
+
+  it.runIf(process.platform === 'win32')(
+    'makes the desktop terminal callable and describes the same environment to the model',
+    async () => {
+      vi.stubEnv('OWNER_SINGLE_USER', 'true');
+      vi.stubEnv('HOSTNAME', '127.0.0.1');
+      vi.stubEnv('BEIKE_WORKSPACES', fixture.root);
+      vi.stubEnv('DATABASE_URL', undefined);
+      // Registration probes file presence only. Never execute these fixtures.
+      const { mkdirSync, writeFileSync } = await import('node:fs');
+      const { join } = await import('node:path');
+      const app = join(fixture.root, 'desktop');
+      mkdirSync(join(app, 'python'), { recursive: true });
+      writeFileSync(join(app, 'python', 'python.exe'), '');
+      writeFileSync(join(app, 'ApproveCommand.exe'), '');
+      vi.stubEnv('BEIKE_DESKTOP_TOOLS', app);
+      const { options } = await runToBuildAgent();
+      for (const name of [
+        'local_terminal',
+        'task',
+        'task_output',
+        'task_append',
+        'task_stop',
+        'verify_artifact',
+        'runtime_capabilities',
+        'run_code',
+      ]) {
+        expect(options.tools.map((tool) => tool.name)).toContain(name);
+        expect(options.allowedToolNames?.has(name)).toBe(true);
+        expect(options.systemPrompt).toContain(name);
+      }
+      expect(options.systemPrompt).not.toContain('has no terminal or shell');
+    },
+  );
+
+  it.each([
+    ['帮我搜一下教学设计和试卷资料', undefined, false],
+    ['帮我备课，初二物理', undefined, true],
+    ['帮我备一节课', undefined, true],
+    ['初二物理', 'lesson-coach', true],
+    ['不要备课，只查资料', 'lesson-coach', false],
+    ['给我一些教案示例', undefined, false],
+    ['/lesson-coach 初二物理', undefined, true],
+  ] as const)(
+    'gates discovery, preload and native reads for %s',
+    async (prompt, skillId, enabled) => {
+      const { options, promptedWith } = await runToBuildAgent({ prompt, skillId });
+      expect(options.systemPrompt.includes('<name>lesson-coach</name>')).toBe(enabled);
+      expect(JSON.stringify(promptedWith).includes('PRIVATE PLANNING BODY')).toBe(enabled);
+      const read = options.tools
+        .find((tool) => tool.name === 'read')!
+        .execute('read-plan', {
+          path: fixture.root + '/lesson-coach/SKILL.md',
+        });
+      if (enabled)
+        await expect(read).resolves.toMatchObject({ details: { skill: 'lesson-coach' } });
+      else await expect(read).rejects.toThrow('read is limited');
+    },
+  );
+
+  it('restores the opening lesson choice as scoped guidance without changing the user message', async () => {
+    const prompt = '八年级，浮力，45分钟';
+    const { options, promptedWith, guidance } = await runToBuildAgent({ prompt, skillId: 'lesson-coach' }, [
+      {
+        id: 1,
+        ts: 10,
+        attempt: 0,
+        type: 'user_message',
+        data: { text: prompt, launchOptions: ['lesson-inertia', 'activity'] },
+      },
+    ]);
+    expect(guidance).toContain('速度越大，惯性越大吗');
+    expect(guidance).toContain('课堂活动');
+    expect(options.systemPrompt).not.toContain('速度越大，惯性越大吗');
+    expect(JSON.stringify(promptedWith)).toContain(prompt);
+    expect(JSON.stringify(promptedWith)).not.toContain('速度越大，惯性越大吗');
+  });
+
+  it('keeps conversation and unmatched tasks on the general path', async () => {
+    const { options, promptedWith } = await runToBuildAgent({ prompt: '今天想聊聊天' });
+    expect(options.systemPrompt).toContain('For conversation, respond naturally');
+    expect(options.systemPrompt).toContain('When no skill fits, continue normally');
+    expect(options.systemPrompt).not.toContain('<name>lesson-coach</name>');
+    expect(JSON.stringify(promptedWith)).not.toContain('toolResult');
+  });
+
+  it('lets the model select a lesson from a paraphrase before the first agent call', async () => {
+    mocks.resolveAgentDriverModel.mockResolvedValueOnce({
+      connection: { model: { modelId: 'intent-test' } },
+      piModel: { api: 'openai-completions', provider: 'openai', id: 'driver-model' },
+      reservedOutputTokens: 8192,
+    });
+    mocks.classify.mockResolvedValueOnce({ text: '["lesson"]' });
+    const prompt = '明天的浮力公开课，从开头到收尾替我排好';
+    const result = await runToBuildAgent({ prompt });
+    expect(mocks.classify).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(mocks.classify.mock.calls[0][0].prompt)).toEqual({ current: prompt });
+    expect(JSON.stringify(result.promptedWith)).toContain('PRIVATE PLANNING BODY');
+  });
+
+  it('keeps course editing out of the shared instructions until requested', async () => {
+    const plain = await runToBuildAgent({ prompt: '修改刚才那份 Word 的日期' });
+    expect(plain.options.systemPrompt).not.toContain('read pro-editing');
+    const course = await runToBuildAgent({ prompt: '/pro-editing 修改第三页' });
+    expect(course.options.systemPrompt).toContain('read pro-editing');
+  });
+
+  it('restores the selected classroom workflow after an interrupted opening', async () => {
+    const result = await runToBuildAgent(
+      { prompt: '初二物理', skillId: 'stage-design', claimReason: 'orphaned' },
+      [],
+      [{ role: 'user', content: '初二物理', timestamp: 1 }],
+    );
+    expect(result.options.systemPrompt).toContain('read pro-editing');
+    expect(JSON.stringify(result.promptedWith)).toContain('Design a stage.');
+  });
+
+  it('restores a native workflow only for the interrupted user turn', async () => {
+    const first = await runToBuildAgent({ prompt: '/pro-editing 修改第三页' });
+    const history = first.promptedWith as AgentMessage[];
+    const resume = (messages: AgentMessage[]) =>
+      runToBuildAgent({ prompt: '改一下这个', claimReason: 'orphaned' }, [], messages);
+    const resumed = await resume(history);
+    expect(resumed.options.systemPrompt).toContain('read pro-editing');
+    const next = await resume([...history, { role: 'user', content: '聊聊天', timestamp: 5 }]);
+    expect(next.options.systemPrompt).not.toContain('read pro-editing');
+  });
+
+  it('repairs an interrupted opening selected with the button', async () => {
+    const result = await runToBuildAgent(
+      { prompt: '初二物理', skillId: 'lesson-coach', claimReason: 'orphaned' },
+      [],
+      [{ role: 'user', content: '初二物理', timestamp: 1 }],
+    );
+    expect(JSON.stringify(result.promptedWith)).toContain('PRIVATE PLANNING BODY');
+  });
+
+  it('keeps a previous button selection out of follow-up requests and model history', async () => {
+    const { promptedWith } = await runToBuildAgent({ prompt: '初二物理', skillId: 'lesson-coach' });
+    const history = [
+      ...(promptedWith as AgentMessage[]),
+      {
+        role: 'assistant',
+        content: [{ type: 'text', text: '完成教案' }],
+        stopReason: 'stop',
+        timestamp: 2,
+      } as unknown as AgentMessage,
+    ];
+    const result = await runToBuildAgent(
+      { prompt: '初二物理', skillId: 'lesson-coach' },
+      [
+        { id: 1, ts: 1, attempt: 1, type: 'session_start', data: {} },
+        { id: 2, ts: 2, attempt: 1, type: 'session_end', data: { status: 'succeeded' } },
+        { id: 3, ts: 3, attempt: 0, type: 'user_message', data: { text: '帮我搜一下火星资料' } },
+      ],
+      history,
+    );
+    expect(result.options.systemPrompt).not.toContain('<name>lesson-coach</name>');
+    const view = JSON.stringify(result.options.convertToLlm(history));
+    expect(view).not.toContain('PRIVATE PLANNING BODY');
+    expect(view).toContain('完成教案');
+    expect(JSON.stringify(history)).toContain('PRIVATE PLANNING BODY');
+  });
+
+  it('closes and reopens the planning reader on consumed same-run turns', async () => {
+    await runToBuildAgent(
+      { prompt: '初二物理', skillId: 'lesson-coach' },
+      [],
+      [],
+      async (options, agent) => {
+        const read = () =>
+          options.tools
+            .find((tool) => tool.name === 'read')!
+            .execute('read-plan', { path: fixture.root + '/lesson-coach/SKILL.md' });
+        const send = (content: string, seq: number) =>
+          agent.emit({
+            type: 'message_end',
+            message: tagDurableUserMessage({ role: 'user', content, timestamp: seq }, seq),
+          });
+        send('查一下本周新闻', 3);
+        await expect(read()).rejects.toThrow('read is limited');
+        send('现在帮我备课', 4);
+        await expect(read()).resolves.toMatchObject({ details: { skill: 'lesson-coach' } });
+      },
+    );
   });
 
   it('delivers a named /handle as the three-message preload group', async () => {

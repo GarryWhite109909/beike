@@ -111,6 +111,8 @@ export async function searchWithDoubao(params: {
       url: item.Url || '',
       content: item.Summary || item.Content || item.Snippet || '',
       score: typeof item.RankScore === 'number' ? item.RankScore : 0,
+      ...(item.PublishTime ? { publishedAt: item.PublishTime } : {}),
+      ...(item.SiteName ? { siteName: item.SiteName } : {}),
     }))
     .filter((source) => source.url)
     .slice(0, limit);

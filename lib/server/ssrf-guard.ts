@@ -34,7 +34,7 @@ const LOCAL_NETWORK_BLOCK_MESSAGE =
 
 /** Opt-in-governed refusal when the caller forced the strict public policy. */
 const CLIENT_SUPPLIED_LOCAL_NETWORK_BLOCK_MESSAGE =
-  'Local/private network URLs are not allowed for a client-supplied endpoint. ALLOW_LOCAL_NETWORKS does not apply to this path. The endpoint must be a provider configured by the operator in openmaic.yml.';
+  'Local/private network URLs are not allowed for a client-supplied endpoint. ALLOW_LOCAL_NETWORKS does not apply to this path. The endpoint must be a provider configured by the operator in the deployment configuration.';
 
 /**
  * The 198.18.0.0/15 benchmarking block (RFC 2544). TUN/fake-ip proxies such as

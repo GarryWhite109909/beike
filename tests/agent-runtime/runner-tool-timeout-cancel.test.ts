@@ -89,7 +89,9 @@ vi.mock('@/lib/ai/llm', () => ({
 // instrumented hung tool instead of the full production toolset.
 vi.mock('@/lib/server/agent-runtime/runner-contract', () => ({
   assembleRunnerTools: mocks.assembleRunnerTools,
-  buildRunnerCoursePrompt: mocks.buildRunnerCoursePrompt,
+  buildWorkPrompt: mocks.buildRunnerCoursePrompt,
+  usesDocumentWorkflow: () => false,
+  workspaceFirstEngineeringGuidance: () => '',
 }));
 
 vi.mock('@/lib/server/pbl-v3/runner-tools', async (importActual) => {
@@ -122,7 +124,7 @@ import { preloadInitialPlan } from '@/lib/server/pbl-v3/plan-tool-context';
 import { AGENT_TOOL_TIMEOUT_ENV } from '@/lib/agent/runtime/tool-timeout';
 
 const SESSION_ID = 'session-1';
-const TOOL_NAME = 'read_stage';
+const TOOL_NAME = 'read_test_probe';
 /** Mirrors the runner's `WORKER_ID` derivation with the fixed mock uuid. */
 const WORKER_ID = `runner-t:${process.pid}`;
 
@@ -878,51 +880,74 @@ it('fails an ended teaching turn after one continuation rather than continuing i
 
 it('persists a request timeout as failed and releases the worker without cancelling learning', async () => {
   vi.useFakeTimers();
-  const meta = makeMeta({ id: 'pbl-role-silent-request' });
-  const session = await makeEntryTree(),
-    store = makeStore(meta);
-  mocks.openEntryStorage.mockResolvedValue(session.getStorage());
-  mocks.getAgentSessionStore.mockResolvedValue(store);
-  mocks.teachingRunnerConfig.mockResolvedValue({
-    preloadMessages: () => [],
-    tools: [],
-    systemPrompt: 'Teaching test',
-    thinkingConfig: () => ({ mode: 'disabled' }),
-    allowedToolNames: new Set(),
-    replied: () => true,
-    continuation: () => null,
-    settle: async () => {},
-    historyWindow: { stageKey: 'm:0', studentTurns: 1 },
-    liveContext: async () => '',
-  });
-  let started!: () => void;
-  const ready = new Promise<void>((resolve) => {
-    started = resolve;
-  });
-  mocks.streamLLM.mockImplementation(() => {
-    started();
-    return new Promise(() => {});
-  });
-  const ctx = { running: new Map(), shuttingDown: false };
-  const run = runSession(ctx, meta);
-  await ready;
-  await vi.advanceTimersByTimeAsync(15 * 60_000);
-  await run;
-  expect(store.finishSession).toHaveBeenCalledWith(
-    meta.id,
-    WORKER_ID,
-    expect.objectContaining({
-      status: 'failed',
-      error: expect.stringContaining('[MODEL_REQUEST_IDLE_TIMEOUT]'),
-    }),
-  );
-  expect(ctx.running.size).toBe(0);
-  expect(
-    store.appendRunEvent.mock.calls.some(
-      (call) =>
-        call[2].type === 'session_end' && call[2].data?.errorCode === 'MODEL_REQUEST_IDLE_TIMEOUT',
-    ),
-  ).toBe(true);
+  // Pin the timeout path with recovery retries disabled; retry behavior is
+  // covered by the stream-recovery tests and the policy is read per run.
+  const prevRetryMax = process.env.OPENMAIC_AGENT_MODEL_RETRY_MAX;
+  const prevEmptyReply = process.env.OPENMAIC_AGENT_MODEL_EMPTY_REPLY_RETRIES;
+  const prevContinue = process.env.OPENMAIC_AGENT_MODEL_LENGTH_CONTINUATIONS;
+  process.env.OPENMAIC_AGENT_MODEL_RETRY_MAX = '0';
+  process.env.OPENMAIC_AGENT_MODEL_EMPTY_REPLY_RETRIES = '0';
+  process.env.OPENMAIC_AGENT_MODEL_LENGTH_CONTINUATIONS = '0';
+  const restoreRetryEnv = () => {
+    for (const [key, value] of [
+      ['OPENMAIC_AGENT_MODEL_RETRY_MAX', prevRetryMax],
+      ['OPENMAIC_AGENT_MODEL_EMPTY_REPLY_RETRIES', prevEmptyReply],
+      ['OPENMAIC_AGENT_MODEL_LENGTH_CONTINUATIONS', prevContinue],
+    ] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  try {
+    const meta = makeMeta({ id: 'pbl-role-silent-request' });
+    const session = await makeEntryTree(),
+      store = makeStore(meta);
+    mocks.openEntryStorage.mockResolvedValue(session.getStorage());
+    mocks.getAgentSessionStore.mockResolvedValue(store);
+    mocks.teachingRunnerConfig.mockResolvedValue({
+      preloadMessages: () => [],
+      tools: [],
+      systemPrompt: 'Teaching test',
+      thinkingConfig: () => ({ mode: 'disabled' }),
+      allowedToolNames: new Set(),
+      replied: () => true,
+      continuation: () => null,
+      settle: async () => {},
+      historyWindow: { stageKey: 'm:0', studentTurns: 1 },
+      liveContext: async () => '',
+    });
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    mocks.streamLLM.mockImplementation(() => {
+      started();
+      return new Promise(() => {});
+    });
+    const ctx = { running: new Map(), shuttingDown: false };
+    const run = runSession(ctx, meta);
+    await ready;
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    await run;
+    expect(store.finishSession).toHaveBeenCalledWith(
+      meta.id,
+      WORKER_ID,
+      expect.objectContaining({
+        status: 'failed',
+        error: expect.stringContaining('[MODEL_REQUEST_IDLE_TIMEOUT]'),
+      }),
+    );
+    expect(ctx.running.size).toBe(0);
+    expect(
+      store.appendRunEvent.mock.calls.some(
+        (call) =>
+          call[2].type === 'session_end' &&
+          call[2].data?.errorCode === 'MODEL_REQUEST_IDLE_TIMEOUT',
+      ),
+    ).toBe(true);
+  } finally {
+    restoreRetryEnv();
+  }
 });
 
 describe('runner: one teaching continuation per run', () => {

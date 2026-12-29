@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>知序教研 · 交互实验工厂</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: light;
+        --ink: #173345;
+        --sub: #50677b;
+        --line: #d7e2e8;
+        --teal: #086c78;
+        --ref: #bc5b1f;
+        --wash: #e3f4f4;
+        --panel: white;
+        --plot: #f4f9fb;
+        background: #f2f6f8;
+        color: var(--ink);
+        font:
+          15px/1.6 system-ui,
+          'Microsoft YaHei',
+          sans-serif;
+        font-variant-numeric: tabular-nums;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --ink: #e5f1f7;
+          --sub: #acc1cc;
+          --line: #344958;
+          --teal: #77dedd;
+          --ref: #ffb277;
+          --wash: #143d45;
+          --panel: #162631;
+          --plot: #10202a;
+          background: #0f1b25;
+        }
+      }
+      body {
+        max-width: 1220px;
+        margin: auto;
+        padding: clamp(12px, 3vw, 36px);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(23px, 3vw, 30px);
+        letter-spacing: -0.04em;
+      }
+      h2 {
+        font-size: 20px;
+        line-height: 1.45;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      small,
+      .hint,
+      footer,
+      summary {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid var(--line);
+        padding: 8px 14px;
+        border-radius: 10px;
+        background: var(--panel);
+        font-size: 14px;
+        font-weight: 550;
+        min-height: 42px;
+      }
+      button:hover {
+        border-color: var(--teal);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 3px solid var(--teal);
+        outline-offset: 2px;
+      }
+      .primary,
+      button[aria-pressed='true'] {
+        background: var(--teal);
+        color: var(--panel);
+        border-color: var(--teal);
+      }
+      .row,
+      header,
+      footer,
+      nav,
+      .actions,
+      label.range {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      header,
+      footer,
+      .spread,
+      label.range {
+        justify-content: space-between;
+      }
+      .eyebrow {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 650;
+        color: var(--teal);
+        letter-spacing: 0.08em;
+      }
+      .eyebrow::before {
+        content: '';
+        width: 16px;
+        height: 16px;
+        border: 4px solid currentColor;
+        box-sizing: border-box;
+        transform: rotate(45deg);
+        border-radius: 4px;
+      }
+      nav {
+        gap: 6px;
+        margin: 20px 0;
+      }
+      nav button {
+        flex: 1;
+        min-width: 0;
+        font-size: 15px;
+        border-radius: 12px;
+        padding: 11px 4px;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.95fr) minmax(290px, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      section,
+      aside {
+        min-width: 0;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: clamp(15px, 2.3vw, 25px);
+      }
+      section > *,
+      aside > * {
+        margin-bottom: 14px;
+      }
+      aside > label {
+        display: block;
+      }
+      .predicting #scene,
+      .predicting #transport,
+      .predicting #metrics,
+      .predicting #model,
+      .predicting #records,
+      .predicting #baseline span {
+        display: none;
+      }
+      #prompt {
+        background: var(--wash);
+        border-radius: 12px;
+        padding: 20px;
+      }
+      #prompt p {
+        margin-top: 10px;
+      }
+      section > :last-child,
+      aside > :last-child {
+        margin-bottom: 0;
+      }
+      .tag {
+        font-size: 12px;
+        background: var(--wash);
+        color: var(--teal);
+        border-radius: 6px;
+        padding: 3px 8px;
+      }
+      #scene {
+        background: var(--plot);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        font-family: inherit;
+        overflow: hidden;
+      }
+      svg text {
+        fill: var(--sub);
+        font-size: 12px;
+      }
+      #apparatus:empty {
+        display: none;
+      }
+      #apparatus svg {
+        height: 150px;
+      }
+      #chart svg {
+        height: 230px;
+      }
+      .linear #chart svg {
+        height: 350px;
+      }
+      .legend {
+        font-size: 13px;
+        color: var(--teal);
+        font-weight: 600;
+        gap: 18px;
+      }
+      .legend span::before {
+        display: inline-block;
+        content: '';
+        width: 21px;
+        vertical-align: middle;
+        margin-right: 6px;
+        border-top: 3px solid;
+      }
+      #reference {
+        color: var(--ref);
+      }
+      #reference::before {
+        border-top-style: dashed;
+      }
+      input[type='range'] {
+        width: 100%;
+        margin: 0;
+        accent-color: var(--teal);
+        height: 26px;
+        cursor: pointer;
+      }
+      input#time {
+        flex: 1;
+        min-width: 70px;
+      }
+      #play {
+        min-width: 80px;
+      }
+      #reading {
+        color: var(--teal);
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .range {
+        font-size: 14px;
+        font-weight: 550;
+        gap: 4px !important;
+        margin-top: 12px;
+      }
+      .range output {
+        color: var(--teal);
+      }
+      #controls {
+        margin-top: -8px;
+      }
+      #baseline {
+        background: var(--plot);
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        color: var(--sub);
+      }
+      #baseline:not([hidden]) {
+        display: grid;
+        gap: 8px;
+      }
+      #baseline strong {
+        color: var(--ref);
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        border: 1px solid var(--line);
+        padding: 9px 11px;
+        border-radius: 10px;
+        background: var(--plot);
+        resize: vertical;
+        margin-top: 6px;
+        min-height: 75px;
+        font-size: 14px;
+      }
+      #metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      #metrics b {
+        font-size: clamp(16px, 1.7vw, 21px);
+        display: block;
+        color: var(--teal);
+      }
+      #metrics small {
+        display: block;
+        font-size: 12px;
+      }
+      #records {
+        margin-top: 16px;
+      }
+      #tables {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+        gap: 20px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        text-align: right;
+      }
+      th,
+      td {
+        border-bottom: 1px solid var(--line);
+        padding: 6px;
+      }
+      th {
+        font-weight: 550;
+        color: var(--sub);
+        background: var(--plot);
+      }
+      caption {
+        text-align: left;
+        font-size: 13px;
+        padding: 6px 0;
+        color: var(--sub);
+      }
+      footer {
+        margin-top: 12px;
+      }
+      #status {
+        font-size: 13px;
+        color: var(--teal);
+        min-height: 1.6em;
+      }
+      .note {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 800px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        header .actions {
+          width: 100%;
+        }
+        header button {
+          flex: 1;
+        }
+        nav {
+          margin: 12px 0;
+        }
+        #chart svg {
+          height: 210px;
+        }
+        #apparatus svg {
+          height: 132px;
+        }
+        textarea {
+          font-size: 16px;
+        }
+        button {
+          min-height: 44px;
+        }
+      }
+      @media (max-width: 460px) {
+        .actions {
+          gap: 6px;
+        }
+        button {
+          padding: 7px 9px;
+        }
+        #reading {
+          width: 100%;
+        }
+        nav button {
+          font-size: 14px;
+        }
+        #metrics {
+          gap: 5px;
+        }
+        #metrics b {
+          font-size: 15px;
+        }
+        th,
+        td {
+          padding: 5px 3px;
+          font-size: 13px;
+        }
+        section,
+        aside {
+          padding: 13px;
+        }
+        h2 {
+          font-size: 18px;
+        }
+      }
+      @media print {
+        body {
+          padding: 0;
+        }
+        section {
+          break-inside: avoid;
+        }
+        table {
+          break-inside: avoid;
+        }
+        #tables {
+          display: block;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <div class="eyebrow">知序教研</div>
+        <h1>交互实验工厂</h1>
+      </div>
+      <div class="actions">
+        <button id="saveLab" title="保存当前参数和对照组，不包含个人笔记">下载离线实验</button
+        ><button id="report" class="primary">导出实验报告</button>
+      </div>
+    </header>
+    <nav aria-label="选择实验">
+      <button data-lab="pendulum">单摆</button><button data-lab="tape">打点计时器</button
+      ><button data-lab="linear">一次函数</button>
+    </nav>
+    <div class="layout">
+      <section aria-label="演示与图像">
+        <div class="row spread">
+          <span class="tag" id="subject"></span>
+          <div class="legend row"><span>当前</span><span id="reference" hidden>对照</span></div>
+        </div>
+        <h2 id="question"></h2>
+        <div id="prompt" hidden></div>
+        <div id="scene">
+          <div id="apparatus"></div>
+          <div id="chart"></div>
+        </div>
+        <div class="row" id="transport">
+          <button id="play" class="primary">播放</button>
+          <input
+            type="range"
+            id="time"
+            min="0"
+            max="1000"
+            step="1"
+            value="0"
+            aria-label="演示进度"
+          />
+          <output id="reading"></output>
+        </div>
+        <div id="metrics"></div>
+        <p class="hint" id="model"></p>
+        <button id="predictMode" aria-pressed="false">隐藏结果，先做预测</button>
+      </section>
+      <aside aria-label="实验条件与笔记">
+        <label
+          ><strong>先猜一猜</strong><textarea id="predict" rows="2" maxlength="1200"></textarea>
+        </label>
+        <div class="row spread">
+          <h3>实验条件</h3>
+          <button id="reset">恢复默认参数</button>
+        </div>
+        <div id="controls"></div>
+        <div class="actions">
+          <button id="pin">固定为对照组</button><button id="clear" hidden>取消对照</button>
+        </div>
+        <div id="baseline" hidden></div>
+        <p class="hint" id="task"></p>
+        <label
+          ><strong>观察与结论</strong
+          ><textarea
+            id="conclusion"
+            rows="3"
+            maxlength="2000"
+            placeholder="比较两组数据，哪些证据支持或推翻了你的预测？"
+          ></textarea>
+        </label>
+        <p class="hint">笔记仅保留在本页，离开前请导出报告。下载的离线实验只保留参数和对照组。</p>
+        <p role="status" id="status"></p>
+      </aside>
+    </div>
+    <section id="records">
+      <div class="row spread">
+        <h3>采样记录</h3>
+        <button id="csv">下载数据 CSV</button>
+      </div>
+      <div id="tables"></div>
+    </section>
+    <footer>
+      <span>知序实验室 · 模型计算数据</span><span>课堂探究用，结果受模型假设限制。</span>
+    </footer>
+    <noscript>请启用 JavaScript 后重新打开离线实验。</noscript>
+    <script id="initial" type="application/json">
+      {}
+    </script>
+    <script>
+      (() => {
+        const $ = (id) => document.getElementById(id);
+        const samples = (count, fn) => Array.from({ length: count }, (_, i) => fn(i));
+        const fmt = (n, places = 3) => String(Number(n.toFixed(places)));
+        const period = ([length, g]) => 2 * Math.PI * Math.sqrt(length / g);
+        const angle = (p, t) => 8 * Math.cos((2 * Math.PI * t) / period(p));
+        const position = ([a, , v], t) => v * t + 0.5 * a * t * t;
+        const linear = ([k, b], x) => k * x + b;
+        const labs = {
+          pendulum: {
+            name: '单摆',
+            subject: '高中物理 · 机械振动',
+            question: '摆长变为 4 倍，周期也会变为 4 倍吗？',
+            predict: '保持重力加速度不变，预测周期的变化。',
+            task: '先固定 0.4 m 的摆长，再调至 1.6 m。比较两个周期，然后只改变摆球质量。',
+            model:
+              '小角度近似 T ≈ 2π√(L/g)。初始摆角 8°，从静止释放，忽略阻力和摆线质量。摆球大小为示意。',
+            controls: [
+              ['摆长 L', 'm', 0.2, 2, 0.1, 0.4],
+              ['重力加速度 g', 'm/s²', 1.6, 16, 0.1, 9.8],
+              ['摆球质量', 'g', 50, 500, 50, 100],
+            ],
+            range: [0, 6],
+            xLabel: '时间 / s',
+            yLabel: '摆角 / °',
+            yRange: () => [-10, 10],
+            value: angle,
+            duration: 6,
+            metrics: (p) => [
+              ['周期 T', fmt(period(p)) + ' s'],
+              ['频率', fmt(1 / period(p)) + ' Hz'],
+              ['10 次全振动', fmt(10 * period(p), 2) + ' s'],
+            ],
+            reading: (t, y) => `${fmt(t, 2)} s  ·  ${fmt(y, 2)}°`,
+            columns: ['时间 / s', '摆角 / °', '水平偏移 / cm'],
+            rows: (p) =>
+              samples(13, (i) => {
+                const t = i / 2,
+                  a = angle(p, t);
+                return [t, fmt(a), fmt(p[0] * 100 * Math.sin((a * Math.PI) / 180))];
+              }),
+          },
+          tape: {
+            name: '打点计时器',
+            subject: '高中物理 · 匀变速直线运动',
+            question: '点距更大，就能说明加速度更大吗？',
+            predict: '只改变初速度，预测相邻计数段的位移差。',
+            task: '固定一组参数，只改变初速度。比较每段位移和相邻两段的位移差，再试着改变频率。',
+            model:
+              '从原点出发，x = v₀t + ½at²。模拟 0.5 秒的运动，以 1/10 倍速播放。每 5 个打点间隔取一个计数点，表中为各段平均速度。',
+            controls: [
+              ['加速度 a', 'm/s²', 0, 2.4, 0.2, 1.2],
+              ['打点频率 f', 'Hz', 30, 60, 10, 50],
+              ['初速度 v₀', 'm/s', 0.1, 1, 0.05, 0.25],
+            ],
+            range: [0, 0.5],
+            xLabel: '时间 / s',
+            yLabel: '位置 / cm',
+            yRange: (groups) => [
+              0,
+              Math.ceil(Math.max(...groups.map((p) => position(p, 0.5) * 100)) / 10) * 10,
+            ],
+            value: (p, t) => 100 * position(p, t),
+            duration: 5,
+            metrics: (p) => [
+              ['计数间隔', fmt((5 / p[1]) * 1000, 2) + ' ms'],
+              ['相邻段位移差', fmt(100 * p[0] * (5 / p[1]) ** 2) + ' cm'],
+              ['末速度', fmt(p[2] + p[0] * 0.5) + ' m/s'],
+            ],
+            reading: (t, y) => `${fmt(t)} s  ·  ${fmt(y, 2)} cm`,
+            columns: ['段末 / s', '位移 / cm', '平均速度 / (m/s)'],
+            rows: (p) =>
+              samples(p[1] / 10, (i) => {
+                const dt = 5 / p[1],
+                  end = dt * (i + 1),
+                  dx = position(p, end) - position(p, dt * i);
+                return [fmt(end, 4), fmt(dx * 100), fmt(dx / dt)];
+              }),
+          },
+          linear: {
+            name: '一次函数',
+            subject: '初中数学 · 函数图像',
+            question: '直线绕着哪个点转动？怎样让它平行移动？',
+            predict: '先固定截距 b，预测斜率变号后的图像。',
+            task: '先固定 y = 2x + 1，再把斜率改成 −2，观察交点。更新对照组后只改截距，观察两条直线的位置。',
+            model:
+              'y = kx + b。k 决定直线的斜率，b 是纵截距。k = 0 时得到常函数，作为边界情形进行比较。横纵轴每格的单位不同。',
+            controls: [
+              ['斜率 k', '', -3, 3, 0.5, 2],
+              ['纵截距 b', '', -4, 4, 1, 1],
+            ],
+            range: [-4, 4],
+            xLabel: 'x',
+            yLabel: 'y',
+            yRange: () => [-16, 16],
+            value: linear,
+            duration: 6,
+            metrics: (p) => [
+              ['变化趋势', p[0] > 0 ? '递增' : p[0] < 0 ? '递减' : '常函数'],
+              ['纵轴交点', `(0, ${p[1]})`],
+              ['x 增加 1', `Δy = ${p[0]}`],
+            ],
+            reading: (x, y) => `x = ${fmt(x)}  ·  y = ${fmt(y)}`,
+            columns: ['x', 'kx', 'y = kx + b'],
+            rows: (p) => samples(9, (i) => [i - 4, p[0] * (i - 4), linear(p, i - 4)]),
+          },
+        };
+        const defaults = (lab) => lab.controls.map((c) => c[5]);
+        const initial = JSON.parse($('initial').textContent);
+        const sessions = Object.fromEntries(
+          Object.entries(labs).map(([key, lab]) => [
+            key,
+            {
+              params: defaults(lab),
+              baseline: null,
+              predict: '',
+              conclusion: '',
+              progress: 0,
+              predicting: false,
+            },
+          ]),
+        );
+        if (Object.hasOwn(labs, initial.key)) {
+          const valid = (p) =>
+            Array.isArray(p) &&
+            p.length === labs[initial.key].controls.length &&
+            labs[initial.key].controls.every(
+              ([, , min, max, step], i) =>
+                Number.isFinite(p[i]) &&
+                p[i] >= min &&
+                p[i] <= max &&
+                Math.abs(Math.round((p[i] - min) / step) * step + min - p[i]) < 1e-8,
+            );
+          if (valid(initial.params)) sessions[initial.key].params = initial.params;
+          if (valid(initial.baseline)) sessions[initial.key].baseline = initial.baseline;
+          sessions[initial.key].predicting = initial.predicting === true;
+        }
+        let key, lab, state, frame, move;
+        const groups = () => (state.baseline ? [state.params, state.baseline] : [state.params]);
+        const description = (p) =>
+          lab.controls.map(([label, unit], i) => `${label} ${p[i]} ${unit}`.trim()).join(' · ');
+        const groupName = (i) => (i === 0 ? '当前' : '对照');
+        const color = (i) => (i === 0 ? 'var(--teal)' : 'var(--ref)');
+        const svg = (w, h, title, body) =>
+          `<svg role="img" aria-label="${title}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+        const line = (x1, y1, x2, y2, stroke, width = 1, dash = 'none') =>
+          `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}" stroke-dasharray="${dash}"/>`;
+        const text = (x, y, value, anchor = 'middle') =>
+          `<text x="${x}" y="${y}" text-anchor="${anchor}">${value}</text>`;
+        function drawChart() {
+          const w = Math.max(240, $('chart').clientWidth),
+            h = $('chart').clientHeight || 230;
+          const [xMin, xMax] = lab.range,
+            [yMin, yMax] = lab.yRange(groups());
+          const x = (v) => 39 + ((w - 58) * (v - xMin)) / (xMax - xMin);
+          const y = (v) => 29 + ((h - 74) * (yMax - v)) / (yMax - yMin);
+          const grid = 'var(--line)',
+            axis = 'var(--sub)';
+          let body = text(10, 16, lab.yLabel, 'start') + text(w - 12, h - 5, lab.xLabel, 'end');
+          const ticks = key === 'tape' ? 5 : key === 'linear' ? 4 : 6;
+          for (let j = 0; j <= ticks; j++) {
+            const v = xMin + ((xMax - xMin) * j) / ticks;
+            body +=
+              line(x(v), y(yMin), x(v), y(yMax), v === 0 ? axis : grid) +
+              text(x(v), h - 26, fmt(v, 2));
+          }
+          for (let j = 0; j <= 4; j++) {
+            const v = yMin + ((yMax - yMin) * j) / 4;
+            body +=
+              line(x(xMin), y(v), x(xMax), y(v), v === 0 ? axis : grid) +
+              text(31, y(v) + 4, fmt(v, 2), 'end');
+          }
+          groups().forEach((p, i) => {
+            const points = samples(241, (j) => {
+              const t = xMin + ((xMax - xMin) * j) / 240;
+              return `${fmt(x(t), 2)},${fmt(y(lab.value(p, t)), 2)}`;
+            });
+            body += `<polyline fill="none" stroke="${color(i)}" stroke-width="2.5" stroke-dasharray="${i ? '6 5' : 'none'}" points="${points.join(' ')}"/>`;
+            body += `<circle id="trace${i}" r="${i ? 7 : 5}" fill="${i ? 'none' : color(i)}" stroke="${i ? color(i) : 'var(--panel)'}" stroke-width="2"/>`;
+          });
+          $('chart').innerHTML = svg(w, h, lab.yLabel + ' 随 ' + lab.xLabel + ' 变化', body);
+          const markers = groups().map((p, i) => $('trace' + i));
+          return (t) =>
+            markers.forEach((dot, i) => {
+              dot.setAttribute('cx', x(t));
+              dot.setAttribute('cy', y(lab.value(groups()[i], t)));
+            });
+        }
+
+        function drawApparatus() {
+          const w = Math.max(240, $('scene').clientWidth),
+            h = w < 450 ? 132 : 150;
+          const list = groups();
+          if (key === 'linear') {
+            $('apparatus').innerHTML = '';
+            return () => {};
+          }
+          if (key === 'pendulum') {
+            const scale = (h - 44) / 2;
+            const body = list
+              .map((p, i) => {
+                const cx = (w * (i + 0.5)) / list.length,
+                  r = p[0] * scale,
+                  radius = Math.min(9, r * 0.56);
+                return (
+                  line(cx - 39, 16, cx + 39, 16, 'var(--sub)', 4) +
+                  line(cx, 16, cx, 26 + r, 'var(--sub)', 1, '3 4') +
+                  `<g id="rod${i}">${line(cx, 16, cx, 16 + r, color(i), 2)}
+          <circle cx="${cx}" cy="${16 + r}" r="${radius}" fill="${color(i)}"/>
+          <circle cx="${cx - radius / 4}" cy="${16 + r - radius / 3}" r="${radius / 3}" fill="var(--panel)" opacity=".6"/></g>
+          <circle cx="${cx}" cy="16" r="4" fill="var(--ink)"/>` +
+                  text(cx, h - 4, `${groupName(i)} · ${p[0]} m`)
+                );
+              })
+              .join('');
+            $('apparatus').innerHTML = svg(w, h, '小角度单摆，竖直虚线为平衡位置', body);
+            const rods = list.map((_, i) => $('rod' + i));
+            return (t) =>
+              rods.forEach((rod, i) =>
+                rod.setAttribute(
+                  'transform',
+                  `rotate(${-angle(list[i], t)} ${(w * (i + 0.5)) / list.length} 16)`,
+                ),
+              );
+          }
+          const scale = (w - 44) / Math.max(...list.map((p) => position(p, 0.5)));
+          const body = list
+            .map((p, i) => {
+              const cy = (h * (i + 0.5)) / list.length + 8;
+              return (
+                text(15, cy - 21, `${groupName(i)} · ${p[1]} Hz`, 'start') +
+                `<rect x="12" y="${cy - 15}" width="${w - 24}" height="30" rx="4" fill="var(--panel)" stroke="var(--line)"/>` +
+                samples(
+                  1 + p[1] / 2,
+                  (j) =>
+                    `<circle cx="${22 + position(p, j / p[1]) * scale}" cy="${cy}" r="${j % 5 === 0 ? 3.4 : 1.6}" fill="${color(i)}"/>`,
+                ).join('') +
+                `<g id="head${i}">${line(22, cy - 13, 22, cy + 13, color(i), 2)}</g>`
+              );
+            })
+            .join('');
+          $('apparatus').innerHTML = svg(w, h, '完整纸带，较大的点为计数点，竖线为当前位置', body);
+          const heads = list.map((_, i) => $('head' + i));
+          return (t) =>
+            heads.forEach((head, i) =>
+              head.setAttribute('transform', `translate(${position(list[i], t) * scale} 0)`),
+            );
+        }
+        function draw() {
+          const diagram = drawApparatus(),
+            chart = drawChart();
+          move = () => {
+            const t = lab.range[0] + state.progress * (lab.range[1] - lab.range[0]);
+            diagram(t);
+            chart(t);
+            $('time').value = String(Math.round(state.progress * 1000));
+            $('reading').textContent = lab.reading(t, lab.value(state.params, t));
+          };
+          move();
+        }
+        function pause() {
+          cancelAnimationFrame(frame);
+          frame = 0;
+          $('play').textContent = state.progress === 1 ? '重播' : '播放';
+        }
+        $('play').onclick = () => {
+          if (frame) {
+            pause();
+            return;
+          }
+          if (state.progress === 1) state.progress = 0;
+          const start = performance.now() - state.progress * lab.duration * 1000;
+          $('play').textContent = '暂停';
+          function step(now) {
+            state.progress = Math.max(0, Math.min(1, (now - start) / (lab.duration * 1000)));
+            move();
+            if (state.progress === 1) pause();
+            else frame = requestAnimationFrame(step);
+          }
+          frame = requestAnimationFrame(step);
+        };
+        $('time').oninput = (e) => {
+          state.progress = Number(e.target.value) / 1000;
+          pause();
+          move();
+        };
+        function render() {
+          pause();
+          document.body.classList.toggle('predicting', state.predicting);
+          $('predictMode').textContent = state.predicting ? '揭晓结果' : '隐藏结果，先做预测';
+          $('predictMode').setAttribute('aria-pressed', String(state.predicting));
+          $('prompt').hidden = !state.predicting;
+          $('prompt').innerHTML =
+            '<strong>' + lab.predict + '</strong><p>' + description(state.params) + '</p>';
+          $('report').disabled = state.predicting;
+          $('status').textContent = '';
+          $('reference').hidden = $('clear').hidden = $('baseline').hidden = !state.baseline;
+          $('pin').textContent = state.baseline ? '更新对照组' : '固定为对照组';
+          $('baseline').innerHTML = state.baseline
+            ? `<strong>对照组</strong>${description(state.baseline)}<span>${lab
+                .metrics(state.baseline)
+                .map(([label, v]) => label + ' ' + v)
+                .join(' · ')}</span>`
+            : '';
+          $('metrics').innerHTML = lab
+            .metrics(state.params)
+            .map(([label, v]) => `<div><small>${label}</small><b>${v}</b></div>`)
+            .join('');
+          $('tables').innerHTML = groups()
+            .map(
+              (p, i) => `<table><caption>${groupName(i)} · ${description(p)}</caption>
+      <thead><tr>${lab.columns.map((col) => `<th scope="col">${col}</th>`).join('')}</tr></thead>
+      <tbody>${lab
+        .rows(p)
+        .map((row) => `<tr>${row.map((v) => `<td>${v}</td>`).join('')}</tr>`)
+        .join('')}</tbody></table>`,
+            )
+            .join('');
+          if (!state.predicting) draw();
+        }
+        function controls() {
+          $('controls').innerHTML = lab.controls
+            .map(
+              ([label, unit, min, max, step], i) =>
+                `<label class="range" for="param${i}">${label}<output id="value${i}">${state.params[i]} ${unit}</output>
+        <input id="param${i}" type="range" min="${min}" max="${max}" step="${step}" value="${state.params[i]}" aria-label="${label}"></label>`,
+            )
+            .join('');
+          lab.controls.forEach(([, unit], i) => {
+            $('param' + i).oninput = (e) => {
+              state.params[i] = Number(e.target.value);
+              $('value' + i).textContent = `${state.params[i]} ${unit}`;
+              state.progress = 0;
+              render();
+            };
+          });
+        }
+        const buttons = document.querySelectorAll('[data-lab]');
+        function select(next) {
+          key = next;
+          lab = labs[key];
+          state = sessions[key];
+          buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lab === key)));
+          for (const id of ['question', 'subject', 'task', 'model']) $(id).textContent = lab[id];
+          $('predict').placeholder = lab.predict;
+          for (const id of ['predict', 'conclusion']) {
+            $(id).value = state[id];
+            $(id).oninput = (e) => {
+              state[id] = e.target.value;
+            };
+          }
+          $('scene').classList.toggle('linear', key === 'linear');
+          controls();
+          render();
+        }
+        buttons.forEach((b) => (b.onclick = () => select(b.dataset.lab)));
+        $('predictMode').onclick = () => {
+          state.predicting = !state.predicting;
+          render();
+        };
+        $('pin').onclick = () => {
+          state.baseline = [...state.params];
+          render();
+          $('status').textContent = '已固定当前条件。调整一个参数，比较两组结果。';
+        };
+        $('clear').onclick = () => {
+          state.baseline = null;
+          render();
+        };
+        $('reset').onclick = () => {
+          state.params = defaults(lab);
+          state.progress = 0;
+          controls();
+          render();
+        };
+        window.addEventListener('resize', () => {
+          if (!state.predicting) draw();
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) pause();
+        });
+
+        function download(name, type, content) {
+          const url = URL.createObjectURL(new Blob([content], { type }));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = lab.name + '-' + name;
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+          $('status').textContent = '已请求下载 ' + a.download + '，请查看浏览器下载列表。';
+        }
+        $('csv').onclick = () => {
+          const rows = [
+            [
+              '组别',
+              ...lab.controls.map(([name, unit]) => (unit ? `${name} (${unit})` : name)),
+              ...lab.columns,
+            ],
+          ];
+          groups().forEach((p, i) =>
+            lab.rows(p).forEach((row) => rows.push([groupName(i), ...p, ...row])),
+          );
+          download(
+            '采样记录.csv',
+            'text/csv;charset=utf-8',
+            '\uFEFF' + rows.map((row) => row.join(',')).join('\r\n'),
+          );
+        };
+        $('report').onclick = () => {
+          const note = (value) => {
+            const div = document.createElement('div');
+            div.textContent = value.trim() || '未填写';
+            return div.innerHTML;
+          };
+          const report = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>${lab.name} · 实验报告</title><style>${document.querySelector('style').textContent}
+      #chart svg,#apparatus svg{height:auto;max-height:320px}section{margin-top:16px}</style></head><body>
+      <header><h1>${lab.name} · 实验报告</h1><span>知序教研 · 模型计算数据</span></header>
+      <section><h2>${lab.question}</h2><h3>实验预测</h3><p class="note">${note(state.predict)}</p>
+      <p>${description(state.params)}</p>${$('metrics').outerHTML}
+      ${state.baseline ? $('baseline').outerHTML : ''}${document.querySelector('.legend').outerHTML}
+      ${$('scene').outerHTML}<p class="hint">${lab.model}</p></section>
+      <section><h3>采样记录</h3>${$('tables').outerHTML}</section>
+      <section><h3>观察与结论</h3><p class="note">${note(state.conclusion)}</p></section></body></html>`;
+          download('实验报告.html', 'text/html;charset=utf-8', report);
+        };
+        // Export from the original markup, before form edits or generated diagram DOM.
+        const template = document.documentElement.cloneNode(true);
+        $('saveLab').onclick = () => {
+          template.querySelector('#initial').textContent = JSON.stringify({
+            key,
+            params: state.params,
+            baseline: state.baseline,
+            predicting: state.predicting,
+          });
+          download(
+            '离线实验.html',
+            'text/html;charset=utf-8',
+            '<!doctype html>' + template.outerHTML,
+          );
+        };
+        select(Object.hasOwn(labs, initial.key) ? initial.key : 'pendulum');
+      })();
+    </script>
+  </body>
+</html>

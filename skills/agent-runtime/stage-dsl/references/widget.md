@@ -50,7 +50,8 @@ shared interactive contract, the six app `WidgetConfig` variants,
 
 ### `visualization3d`
 
-- **Required**: `type: 'visualization3d'`, `visualizationType: 'molecular' | 'solar' | 'anatomy' | 'geometry' | 'physics' | 'custom'`, `description: string`, `objects: Visualization3DObject[]`.
+- **Required**: `type: 'visualization3d'`, `visualizationType: 'molecular' | 'solar' | 'anatomy' | 'geometry' | 'physics' | 'apparatus' | 'custom'`, `description: string`, `objects: Visualization3DObject[]`.
+- **`apparatus`** is the mode for a real device (实验装置 / 仪器 / 器材): the page is built from named parts with an explode control, a demo and a reset, and publishes `state.exploded / selected / focused / playing / parts[{id,name,moved}] / camera{position,target}` through `<script data-maic-observation>` inside `#experiment`. Prefer generating it with the interactive-lab skill's 3D workflow and verifying it with `verify_scene`.
 - **`Visualization3DObject`**: required `id: string`, `type: 'sphere' | 'box' | 'cylinder' | 'cone' | 'torus' | 'plane' | 'custom'`; optional `name: string`, `position: { x, y, z }`, `rotation: { x, y, z }`, `scale: number | { x, y, z }`, `children: Visualization3DObject[]`, `material: { type: 'basic' | 'lambert' | 'phong' | 'standard' | 'emissive', color?: string, emissive?: string, wireframe?: boolean, transparent?: boolean, opacity?: number }`, `animation: { type: 'orbit' | 'rotate' | 'bounce' | 'pulse', speed?: number, axis?: 'x' | 'y' | 'z' }`.
 - **Optional root fields**:
   - `interactions`: `{ type: 'orbit' | 'zoom' | 'pan' | 'slider' | 'button' | 'toggle', target?: string, label?: string, param?: string, min?: number, max?: number, default?: number, step?: number }[]`

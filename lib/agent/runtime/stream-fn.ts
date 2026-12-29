@@ -1,5 +1,11 @@
 import { llmExecutionContext } from '@/lib/ai/thinking-context';
 import { MODEL_REQUEST_IDLE_TIMEOUT, modelRequestFailure } from './request-failure';
+import { attachModelFailureCause } from './model-failure';
+import {
+  getLengthToolCallCount,
+  hasLengthToolCallProvenance,
+  markLengthToolCalls,
+} from './length-stop';
 /**
  * MAIC Agent — pi StreamFn adapter (promoted from PoC).
  *
@@ -100,6 +106,7 @@ class LocalAssistantEventStream {
       errorMessage: errorMessage(error, 'LLM stream error'),
       timestamp: Date.now(),
     };
+    attachModelFailureCause(message, error);
     if (!this.started) this.push({ type: 'start', partial: message });
     this.push({ type: 'error', reason: 'error', error: message });
   }
@@ -134,21 +141,12 @@ const EMPTY_USAGE = {
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 };
 
-const lengthToolCallCounts = new WeakMap<AssistantMessage, number>();
-
 /**
  * Identity-only provenance for the one terminal condition that needs the
  * shared Agent queue barrier. This deliberately does not add a message field
  * or any serializable transport metadata.
  */
-export function hasLengthToolCallProvenance(message: AssistantMessage): boolean {
-  return lengthToolCallCounts.has(message);
-}
-
-/** Counts parsed tool calls stripped from a length-truncated model response. */
-export function getLengthToolCallCount(message: AssistantMessage): number | undefined {
-  return lengthToolCallCounts.get(message);
-}
+export { getLengthToolCallCount, hasLengthToolCallProvenance };
 
 export interface CallLlmStreamFnOptions {
   /** Resolved Vercel AI SDK model instance (from resolveModelFromRequest). */
@@ -171,6 +169,8 @@ export interface CallLlmStreamFnOptions {
   unbounded?: boolean;
   /** Per-request silence guard, reset by upstream stream parts; never a total turn deadline. */
   responseIdleTimeoutMs?: number;
+  /** SDK connection retries per request; omitted keeps the SDK default. */
+  transportRetries?: number;
   /** Upstream execution feedback, before presentation throttling; never a local heartbeat. */
   onProgress?: () => void;
   /** The request failure before Pi reduces it to its errorMessage string. */
@@ -381,6 +381,7 @@ async function pump(
       error,
       reason === 'aborted' ? 'Operation aborted' : 'LLM stream error',
     );
+    attachModelFailureCause(partial, error);
     if (reason === 'error' && opts.responseIdleTimeoutMs)
       partial.errorMessage = modelRequestFailure(partial.errorMessage);
     cleanupAbortListeners();
@@ -403,7 +404,7 @@ async function pump(
       case 'length':
         settled = true;
         if (hasToolCall) {
-          lengthToolCallCounts.set(
+          markLengthToolCalls(
             partial,
             partial.content.filter((part) => part.type === 'toolCall').length,
           );
@@ -493,6 +494,9 @@ async function pump(
         // pi's loop owns multi-step; one LLM turn per streamFn call.
         stopWhen: stepCountIs(1),
         maxOutputTokens,
+        ...(opts.transportRetries !== undefined
+          ? { maxRetries: Math.max(0, Math.floor(opts.transportRetries)) }
+          : {}),
         abortSignal: combinedAbort.signal,
       },
       opts.source ?? 'maic-agent',

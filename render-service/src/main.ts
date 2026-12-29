@@ -58,6 +58,8 @@ import {
   INTERACTIVE_RUNTIME_DEADLINE_MS,
   type InteractiveRuntimeError,
 } from './interactive-runtime.js';
+import { parseVerifyOptions, type VerifyReport } from './interactive-verify-plan.js';
+import { verifyInteractivePage, type InteractiveVerifyRequest } from './interactive-verify.js';
 import {
   ChromiumPreviewRenderer,
   PreviewTimeoutError,
@@ -114,6 +116,12 @@ export interface AppDeps {
   interactiveRuntimeCheck?: (
     request: InteractiveRuntimeRequest,
   ) => Promise<InteractiveRuntimeError[]>;
+  /** Drive one validated interactive scene through the acceptance plan. */
+  interactiveVerify?: (request: InteractiveVerifyRequest) => Promise<VerifyReport>;
+  /** Acceptance-run wall-clock deadline, injectable for focused route tests. */
+  verifyDeadlineMs?: number;
+  /** Acceptance-run execution-slot wait, injectable for focused route tests. */
+  interactiveVerifyWaitMs?: number;
   /** Preview wall-clock deadline, injectable for focused route tests. */
   previewDeadlineMs?: number;
   /** Runtime check execution-slot wait, injectable for focused route tests. */
@@ -149,6 +157,7 @@ const RENDER_OWNER_HEADER = 'x-openmaic-render-owner';
 const RENDER_OWNER_BOUND_HEADER = 'x-openmaic-render-owner-bound';
 const ADMISSION_IDENTITY_HEADER = 'x-openmaic-client';
 const INTERACTIVE_RUNTIME_CHECK_PATH = '/interactive-runtime-check';
+const INTERACTIVE_VERIFY_PATH = '/interactive-verify';
 
 function runtimeCheckResult(
   status: number,
@@ -305,6 +314,11 @@ export function createApp(deps: AppDeps): Hono {
   const previewRenderer = deps.previewRenderer ?? chromium;
   const checkInteractiveRuntime =
     deps.interactiveRuntimeCheck ?? chromium.checkInteractiveRuntime.bind(chromium);
+  const verifyInteractive =
+    deps.interactiveVerify ??
+    ((request: InteractiveVerifyRequest) => verifyInteractivePage(chromium, request));
+  const verifyDeadlineMs = deps.verifyDeadlineMs ?? config.verifyDeadlineMs;
+  const interactiveVerifyWaitMs = deps.interactiveVerifyWaitMs ?? config.interactiveVerifyWaitMs;
   const previewDeadlineMs = deps.previewDeadlineMs ?? config.previewDeadlineMs;
   const interactiveRuntimeWaitMs = deps.interactiveRuntimeWaitMs ?? config.interactiveRuntimeWaitMs;
   const previewMaxJsonBytes = deps.previewMaxJsonBytes ?? config.previewMaxJsonBytes;
@@ -331,6 +345,9 @@ export function createApp(deps: AppDeps): Hono {
         !deps.resourceMode &&
         Boolean(process.env.PRODUCER_HEADLESS_SHELL_PATH || process.env.PUPPETEER_EXECUTABLE_PATH),
       interactiveRuntimeHostedLibraries: true,
+      interactiveVerify:
+        !deps.resourceMode &&
+        Boolean(process.env.PRODUCER_HEADLESS_SHELL_PATH || process.env.PUPPETEER_EXECUTABLE_PATH),
       resourceProfile: publicResourceProfile(config.resourceProfile),
       versions: deps.runtimeVersions ?? null,
     }),
@@ -441,7 +458,7 @@ export function createApp(deps: AppDeps): Hono {
   // against its request (never the error message).
   const previewFailures = new WeakMap<Request, PreviewErrorCode>();
   const runtimeWaitTimeouts = new WeakSet<Request>();
-  const previewRoutes = ['/preview', INTERACTIVE_RUNTIME_CHECK_PATH];
+  const previewRoutes = ['/preview', INTERACTIVE_RUNTIME_CHECK_PATH, INTERACTIVE_VERIFY_PATH];
   app.on('POST', previewRoutes, async (c, next) => {
     const startedAt = Date.now();
     await next();
@@ -484,6 +501,7 @@ export function createApp(deps: AppDeps): Hono {
     }
 
     const runtimeCheck = c.req.path === INTERACTIVE_RUNTIME_CHECK_PATH;
+    const verify = c.req.path === INTERACTIVE_VERIFY_PATH;
     const identity = c.req.header('x-openmaic-client')?.trim() || 'anonymous';
     let release: () => void;
     try {
@@ -502,9 +520,11 @@ export function createApp(deps: AppDeps): Hono {
     }
 
     const deadlineAbort = new AbortController();
-    const budgetMs = runtimeCheck
-      ? Math.min(previewDeadlineMs, INTERACTIVE_RUNTIME_DEADLINE_MS)
-      : previewDeadlineMs;
+    const budgetMs = verify
+      ? verifyDeadlineMs
+      : runtimeCheck
+        ? Math.min(previewDeadlineMs, INTERACTIVE_RUNTIME_DEADLINE_MS)
+        : previewDeadlineMs;
     const expiresAt = performance.now() + budgetMs;
     const deadline = setTimeout(
       () => deadlineAbort.abort(new PreviewTimeoutError('Preview exceeded the deadline')),
@@ -525,10 +545,21 @@ export function createApp(deps: AppDeps): Hono {
       );
       const payload = parsePreviewPayload(value);
       if (typeof payload === 'string') throw new BadRequestError(payload);
+      const verifyOptions = verify
+        ? parseVerifyOptions(value, {
+            maxDeviceScaleFactor: config.resourceProfile.maxPreviewDeviceScaleFactor,
+            maxPixels: config.resourceProfile.maxPreviewPixels,
+          })
+        : undefined;
+      if (typeof verifyOptions === 'string') throw new BadRequestError(verifyOptions);
       const checkScene =
-        runtimeCheck && payload.scene.type === 'interactive' ? payload.scene : undefined;
-      if (runtimeCheck && !checkScene) {
-        throw new BadRequestError('Runtime checks require an interactive scene');
+        (runtimeCheck || verify) && payload.scene.type === 'interactive' ? payload.scene : undefined;
+      if ((runtimeCheck || verify) && !checkScene) {
+        throw new BadRequestError(
+          verify
+            ? 'Interactive verification requires an interactive scene'
+            : 'Runtime checks require an interactive scene',
+        );
       }
       if (checkScene?.content.html?.trim()) {
         // Playback processes stored scene HTML. Validate the resulting hosted
@@ -562,11 +593,10 @@ export function createApp(deps: AppDeps): Hono {
           'capacity_busy',
         );
         const waitAbort = new AbortController();
-        const waitExpiresAt = performance.now() + interactiveRuntimeWaitMs;
+        const waitMs = verify ? interactiveVerifyWaitMs : interactiveRuntimeWaitMs;
+        const waitExpiresAt = performance.now() + waitMs;
         const waitTimer =
-          waitExpiresAt < expiresAt
-            ? setTimeout(() => waitAbort.abort(busy), interactiveRuntimeWaitMs)
-            : undefined;
+          waitExpiresAt < expiresAt ? setTimeout(() => waitAbort.abort(busy), waitMs) : undefined;
         waitTimer?.unref();
         try {
           return await previewExecutionGate.run(
@@ -577,6 +607,17 @@ export function createApp(deps: AppDeps): Hono {
               const deadlineMs = Math.ceil(expiresAt - now);
               if (deadlineMs <= 0) throw new PreviewTimeoutError('Preview exceeded the deadline');
               if (now >= waitExpiresAt) throw busy;
+              if (verify) {
+                if (!verifyOptions) throw new BadRequestError('Missing verification options');
+                const report = await verifyInteractive({
+                  ...request,
+                  scene: checkScene,
+                  options: verifyOptions,
+                  deadlineMs,
+                });
+                signal.throwIfAborted();
+                return c.json(report);
+              }
               const errors = await checkInteractiveRuntime({
                 ...request,
                 scene: checkScene,

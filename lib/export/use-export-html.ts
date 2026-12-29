@@ -95,6 +95,7 @@ export function useExportHtml() {
           inlineFailures,
           unresolvedMedia,
           missingAudioCount,
+          interactiveOffline,
           byteSize,
           singleFileBytes,
         } = await buildStandaloneHtmlExport(stage, scenes, {
@@ -110,7 +111,12 @@ export function useExportHtml() {
 
         saveAs(blob, fileName);
 
-        const partialCount = inlineFailures.length + unresolvedMedia.length;
+        // An interactive page that was not inlined at all is a different
+        // problem from a missing asset: the file looks complete and the page
+        // plays as a blank frame, so it is always reported.
+        const brokenPages = interactiveOffline.brokenPages;
+        const partialCount =
+          inlineFailures.length + unresolvedMedia.length + interactiveOffline.unbundled.length;
         // Bundling failures and missing narration are different problems, so
         // each gets its own wording.
         const notes = [
@@ -118,6 +124,7 @@ export function useExportHtml() {
           missingAudioCount > 0
             ? t('export.narrationMissing', { count: missingAudioCount })
             : undefined,
+          brokenPages > 0 ? t('export.interactiveOffline', { count: brokenPages }) : undefined,
         ].filter((note): note is string => !!note);
         if (format === 'zip') {
           // The ZIP only plays once extracted, which nobody expects from an
@@ -145,6 +152,7 @@ export function useExportHtml() {
             inlineFailures,
             unresolvedMedia,
             missingAudioCount,
+            interactiveOffline,
           });
           toast.warning(notes.join(' '), { id: toastId });
         } else {

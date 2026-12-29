@@ -187,7 +187,7 @@ describe('render_scene_preview self-contained scenes', () => {
     // Every asset is read as the session owner.
     expect(readAsset.mock.calls.every(([ownerId]) => ownerId === OWNER)).toBe(true);
     expect(scene).toEqual(stored);
-    expect(textOf(result)).toBe('');
+    expect(textOf(result)).toContain('Inspect this image');
   });
 
   it.each([
@@ -228,7 +228,7 @@ describe('render_scene_preview self-contained scenes', () => {
     expect(sent).not.toHaveProperty('mediaRef');
     expect(sent).not.toHaveProperty('poster');
     expect(readAsset.mock.calls.map(([, assetId]) => assetId)).toEqual(['ast_video']);
-    expect(textOf(result)).toBe('');
+    expect(textOf(result)).toContain('Inspect this image');
     expect(scene).toEqual(stored);
   });
 

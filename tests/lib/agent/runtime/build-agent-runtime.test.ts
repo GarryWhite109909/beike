@@ -8,6 +8,11 @@ vi.mock('@/lib/ai/llm', () => ({ streamLLM: mocks.streamLLM }));
 
 import { buildAgent, type BuildAgentOptions } from '@/lib/agent/runtime/build-agent';
 import {
+  bindNestedTools,
+  type NestedTools,
+  type Orchestrator,
+} from '@/lib/agent/runtime/nested-tools';
+import {
   getAgentStepKey,
   getAgentToolAttemptKey,
   type AgentLifecycleEvent,
@@ -27,11 +32,11 @@ function finish(finishReason: string) {
   return { type: 'finish', finishReason, totalUsage: ZERO_USAGE };
 }
 
-function toolCall(args: unknown = { value: 1 }) {
+function toolCall(args: unknown = { value: 1 }, toolName = 'demo') {
   return {
     type: 'tool-call',
     toolCallId: 'call-1',
-    toolName: 'demo',
+    toolName,
     input: args,
   };
 }
@@ -156,6 +161,185 @@ describe('buildAgent shared transport lifecycle', () => {
     expect(execute).toHaveBeenCalledTimes(1);
     expect(mocks.streamLLM).toHaveBeenCalledTimes(2);
     expect(toolOutputType(1)).toBe('text');
+  });
+
+  it('dispatches nested tools through the shared permission, hooks, timeout and observer path', async () => {
+    const nestedExecute = vi.fn(async (_id: string, args: { value: number }) => ({
+      content: [{ type: 'text' as const, text: `nested ${args.value}` }],
+      details: {},
+    }));
+    const nested = makeTool(nestedExecute);
+    const orchestrator = {
+      name: 'orchestrate',
+      label: 'Orchestrate',
+      description: 'Run one nested tool.',
+      parameters: Type.Object({}),
+      executionMode: 'sequential' as const,
+      execute: async () => {
+        throw new Error('must be bound by buildAgent');
+      },
+      [bindNestedTools]:
+        (tools: NestedTools) => async (_id: string, _args: unknown, signal?: AbortSignal) =>
+          tools.call('demo', { value: 9 }, signal ?? new AbortController().signal),
+    } as unknown as AgentTool & Orchestrator;
+    const beforeCalls: string[] = [];
+    const afterCalls: string[] = [];
+    const events: AgentToolEvent[] = [];
+    useResponses([
+      [toolCall({}, 'orchestrate'), finish('tool-calls')],
+      [{ type: 'text-delta', text: 'finished' }, finish('stop')],
+    ]);
+    const agent = buildAgent({
+      streamFn: createCallLlmStreamFn({ languageModel: {} as never }),
+      systemPrompt: 'system',
+      tools: [orchestrator, nested],
+      allowedToolNames: new Set(['orchestrate', 'demo']),
+      beforeToolCall: async (context) => {
+        beforeCalls.push(context.toolCall.name);
+        return undefined;
+      },
+      afterToolCall: async (context) => {
+        afterCalls.push(context.toolCall.name);
+        return undefined;
+      },
+      toolObserver: {
+        identity: { actor: 'director' },
+        onEvent: (event) => {
+          if (event.type === 'tool_start' || event.type === 'tool_end') events.push(event);
+        },
+      },
+    });
+    await agent.prompt('start');
+    expect(nestedExecute).toHaveBeenCalledWith(
+      expect.any(String),
+      { value: 9 },
+      expect.any(AbortSignal),
+      undefined,
+    );
+    expect(beforeCalls).toEqual(['orchestrate', 'demo']);
+    expect(afterCalls).toEqual(['demo', 'orchestrate']);
+    expect(
+      events.filter((event) => event.type === 'tool_start').map((event) => event.toolName),
+    ).toEqual(['orchestrate', 'demo']);
+    expect(events.filter((event) => event.type === 'tool_end')).toHaveLength(2);
+  });
+
+  it('lets nested reads overlap but waits for exclusive tools in both directions', async () => {
+    const order: string[] = [];
+    let bothReading!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      bothReading = resolve;
+    });
+    const read = {
+      ...makeTool(async (_id, { value }) => {
+        order.push('read ' + value);
+        if (value === 2) bothReading();
+        if (value === 1) await ready;
+        order.push('done ' + value);
+        return { content: [], details: {} };
+      }),
+      executionMode: 'parallel' as const,
+    };
+    const write = {
+      ...makeTool(async () => {
+        order.push('write');
+        await Promise.resolve();
+        order.push('saved');
+        return { content: [], details: {} };
+      }),
+      name: 'save',
+    };
+    const orchestrator: Orchestrator = {
+      ...makeTool(),
+      name: 'orchestrate',
+      [bindNestedTools]: (tools) => async (_id, _args, signal) => {
+        await Promise.all([
+          tools.call('demo', { value: 1 }, signal!),
+          tools.call('demo', { value: 2 }, signal!),
+          tools.call('save', { value: 0 }, signal!),
+          tools.call('demo', { value: 3 }, signal!),
+        ]);
+        return { content: [{ type: 'text', text: 'ok' }], details: {} };
+      },
+    };
+    useResponses([
+      [toolCall({ value: 0 }, 'orchestrate'), finish('tool-calls')],
+      [{ type: 'text-delta', text: 'handled' }, finish('stop')],
+    ]);
+    const agent = buildAgent({
+      streamFn: createCallLlmStreamFn({ languageModel: {} as never }),
+      systemPrompt: 'system',
+      tools: [orchestrator, read, write],
+      allowedToolNames: new Set(['orchestrate', 'demo', 'save']),
+      toolTimeoutMs: 2000,
+    });
+    await agent.prompt('start');
+    expect(order.slice(0, 2)).toEqual(['read 1', 'read 2']);
+    expect(order.slice(2, 4).sort()).toEqual(['done 1', 'done 2']);
+    expect(order.slice(4)).toEqual(['write', 'saved', 'read 3', 'done 3']);
+  });
+
+  it('aborts the bound orchestrator itself even when it never calls a nested tool', async () => {
+    let received: AbortSignal | undefined;
+    const orchestrator: Orchestrator = {
+      ...makeTool(),
+      [bindNestedTools]: () => async (_id, _args, signal) => {
+        received = signal;
+        return new Promise<never>(() => {});
+      },
+    };
+    useResponses([
+      [toolCall(), finish('tool-calls')],
+      [{ type: 'text-delta', text: 'handled' }, finish('stop')],
+    ]);
+    const agent = buildAgent({
+      streamFn: createCallLlmStreamFn({ languageModel: {} as never }),
+      systemPrompt: 'system',
+      tools: [orchestrator],
+      allowedToolNames: new Set(['demo']),
+      toolTimeoutMs: 25,
+    });
+    await agent.prompt('start');
+    expect(received?.aborted).toBe(true);
+    expect(toolOutputType(1)).toBe('error-text');
+    expect(JSON.stringify(transportMessages(1))).toContain('25ms execution budget');
+  });
+
+  it('does not expose nested tools outside the agent allowlist', async () => {
+    const nestedExecute = vi.fn();
+    const nested = makeTool(nestedExecute);
+    const orchestrator = {
+      name: 'orchestrate',
+      label: 'Orchestrate',
+      description: 'Attempt a nested call.',
+      parameters: Type.Object({}),
+      executionMode: 'sequential' as const,
+      execute: async () => {
+        throw new Error('must be bound by buildAgent');
+      },
+      [bindNestedTools]:
+        (tools: NestedTools) => async (_id: string, _args: unknown, signal?: AbortSignal) =>
+          tools.call('demo', { value: 9 }, signal ?? new AbortController().signal),
+    } as unknown as AgentTool & Orchestrator;
+    const settled = vi.fn();
+    useResponses([
+      [toolCall({}, 'orchestrate'), finish('tool-calls')],
+      [{ type: 'text-delta', text: 'handled' }, finish('stop')],
+    ]);
+    const agent = buildAgent({
+      streamFn: createCallLlmStreamFn({ languageModel: {} as never }),
+      systemPrompt: 'system',
+      tools: [orchestrator, nested],
+      allowedToolNames: new Set(['orchestrate']),
+      afterToolCall: async (context) => {
+        settled(context.isError);
+        return undefined;
+      },
+    });
+    await agent.prompt('start');
+    expect(nestedExecute).not.toHaveBeenCalled();
+    expect(settled).toHaveBeenCalledWith(true);
+    expect(toolOutputType(1)).toBe('error-text');
   });
 
   it('shares one step key across context preparation, transport and each tool in the batch', async () => {

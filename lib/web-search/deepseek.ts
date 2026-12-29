@@ -10,6 +10,8 @@ interface DeepSeekSearchResponse {
     summary?: string;
     snippet?: string;
     rerank_score?: number;
+    date?: string;
+    site_name?: string;
   }>;
   error?: { code?: string; message?: string };
 }
@@ -61,6 +63,8 @@ export async function searchWithDeepSeek(params: {
       url: item.url || '',
       content: item.summary?.trim() ? item.summary : item.snippet || '',
       score: item.rerank_score ?? 0,
+      ...(item.date ? { publishedAt: item.date } : {}),
+      ...(item.site_name ? { siteName: item.site_name } : {}),
     }))
     .filter((source) => source.url)
     .slice(0, count);

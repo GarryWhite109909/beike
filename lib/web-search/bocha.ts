@@ -7,10 +7,16 @@
 
 import { proxyFetch } from '@/lib/server/proxy-fetch';
 import { appAttributionHeaders } from '@/lib/config/app-attribution';
-import type { WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
+import type { WebSearchFreshness, WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
 
 const BOCHA_DEFAULT_BASE_URL = 'https://api.bocha.cn';
 const BOCHA_MAX_RESULTS = 50;
+const BOCHA_FRESHNESS: Record<WebSearchFreshness, string> = {
+  day: 'oneDay',
+  week: 'oneWeek',
+  month: 'oneMonth',
+  year: 'oneYear',
+};
 
 function buildBochaWebSearchUrl(baseUrl?: string): string {
   const trimmed = (baseUrl || BOCHA_DEFAULT_BASE_URL).replace(/\/$/, '');
@@ -49,10 +55,11 @@ export async function searchWithBocha(params: {
   query: string;
   apiKey: string;
   maxResults?: number;
+  freshness?: WebSearchFreshness;
   baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
-  const { query, apiKey, maxResults = 10, baseUrl, signal } = params;
+  const { query, apiKey, maxResults = 10, freshness, baseUrl, signal } = params;
   const startedAt = Date.now();
 
   const url = buildBochaWebSearchUrl(baseUrl);
@@ -65,7 +72,7 @@ export async function searchWithBocha(params: {
     },
     body: JSON.stringify({
       query,
-      freshness: 'noLimit',
+      freshness: freshness ? BOCHA_FRESHNESS[freshness] : 'noLimit',
       summary: true,
       count: clampCount(maxResults),
     }),
@@ -101,6 +108,10 @@ export async function searchWithBocha(params: {
       url: page.url,
       content: page.summary || page.snippet || '',
       score: 0,
+      ...(page.datePublished || page.dateLastCrawled
+        ? { publishedAt: page.datePublished || page.dateLastCrawled }
+        : {}),
+      ...(page.siteName ? { siteName: page.siteName } : {}),
     }));
 
   return {
@@ -121,6 +132,9 @@ interface BochaSearchData {
       url: string;
       snippet?: string;
       summary?: string;
+      siteName?: string;
+      datePublished?: string;
+      dateLastCrawled?: string;
     }>;
   };
 }

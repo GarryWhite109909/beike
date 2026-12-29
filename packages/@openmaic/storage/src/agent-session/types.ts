@@ -186,6 +186,8 @@ export interface AgentSessionQuestionAnswer {
 
 export interface PostAgentUserMessageInput {
   text: string;
+  /** Host-validated, opaque choices made for this message. */
+  launchOptions?: string[];
   materials?: unknown[];
   elementRefs?: unknown[];
   courseRefs?: unknown[];
@@ -429,6 +431,7 @@ export interface PersistedAgentSessionEvent extends NewAgentSessionEvent {
 
 export interface AgentSessionUserMessage {
   seq: number;
+  launchOptions?: string[];
   ts: number;
   text: string;
   delivery: string;

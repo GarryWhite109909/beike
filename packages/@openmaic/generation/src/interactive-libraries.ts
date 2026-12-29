@@ -43,6 +43,20 @@ export const INTERACTIVE_LIBRARIES = [
     cdnjs: 'Chart.js',
   },
   {
+    package: 'echarts',
+    license: 'LICENSE',
+    version: '6.0.0',
+    compatibility: 'major',
+    entry: 'dist/echarts.min.js',
+    files: ['dist/echarts.min.js'],
+    aliases: {
+      'dist/echarts.js': 'dist/echarts.min.js',
+      'echarts.js': 'dist/echarts.min.js',
+      'echarts.min.js': 'dist/echarts.min.js',
+    },
+    cdnjs: 'echarts',
+  },
+  {
     package: '@tailwindcss/browser',
     license: 'LICENSE',
     version: '4.1.18',

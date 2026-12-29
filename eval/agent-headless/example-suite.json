@@ -1,0 +1,17 @@
+{
+  "name": "agent-headless-smoke",
+  "tasks": [
+    {
+      "id": "fix-sum",
+      "prompt": "Fix the bug in math.mjs so that `node verify.mjs` passes. Read the file first, edit it, run `node verify.mjs`, and report what passed.",
+      "seedDir": "fixtures/fix-sum",
+      "verify": [
+        {
+          "command": "node verify.mjs"
+        }
+      ],
+      "timeoutMs": 300000,
+      "maxProviderTransports": 30
+    }
+  ]
+}

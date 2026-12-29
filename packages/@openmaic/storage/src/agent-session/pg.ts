@@ -1303,6 +1303,7 @@ export class PgAgentSessionStore
           ...(input.materials?.length ? { materials: input.materials } : {}),
           ...(input.elementRefs?.length ? { elementRefs: input.elementRefs } : {}),
           ...(input.courseRefs?.length ? { courseRefs: input.courseRefs } : {}),
+          ...(input.launchOptions?.length ? { launchOptions: input.launchOptions } : {}),
           ...(input.locale ? { locale: input.locale.slice(0, 35) } : {}),
           ...(questionAnswer ? { questionAnswer } : {}),
         },
@@ -1358,6 +1359,7 @@ export class PgAgentSessionStore
         delivery: String(data.delivery ?? ''),
         materials: Array.isArray(data.materials) ? data.materials : [],
         ...(Array.isArray(data.courseRefs) ? { courseRefs: data.courseRefs } : {}),
+        ...(Array.isArray(data.launchOptions) ? { launchOptions: data.launchOptions } : {}),
         ...(typeof data.locale === 'string' && data.locale ? { locale: data.locale } : {}),
         ...(questionAnswer ? { questionAnswer } : {}),
       };

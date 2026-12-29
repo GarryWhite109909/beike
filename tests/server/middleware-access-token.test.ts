@@ -118,7 +118,7 @@ describe('retired provider request headers', () => {
       expect(response.status).toBe(400);
       const body = await response.json();
       expect(body.error).toContain(name);
-      expect(body.error).toContain('#migrating-from-the-legacy-configuration');
+      expect(body.error).toContain('Configure providers and slots in the deployment configuration');
       expect(body.error).not.toContain('not-for-the-response');
     },
   );
@@ -133,7 +133,9 @@ describe('retired provider request headers', () => {
         expect(clean.headers.get('x-middleware-next')).toBe('1');
         const stale = await middleware(new NextRequest(url, { headers: { 'x-model': 'old' } }));
         expect(stale.status).toBe(400);
-        expect((await stale.json()).error).toContain('#migrating-from-the-legacy-configuration');
+        expect((await stale.json()).error).toContain(
+          'Configure providers and slots in the deployment configuration',
+        );
       }
     },
   );

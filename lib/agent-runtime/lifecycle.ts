@@ -50,9 +50,17 @@ export interface MediaReadyLifecycleData {
   errorCode?: string;
 }
 
+/** Data written by the control plane after a user answers an approval card. */
+export interface PermissionResponseLifecycleData {
+  requestId: string;
+  decision: 'allow' | 'deny';
+  reason?: string;
+}
+
 export const HOST_AGENT_LIFECYCLE = {
   sessionStart: 'session_start',
   sessionResumed: 'session_resumed',
+  subagentTaskState: 'subagent_task_state',
   /** A deleted personal Skill was unbound; the current message continues normally. */
   skillDetached: 'skill_detached',
   checkpoint: 'checkpoint',
@@ -159,6 +167,14 @@ export const HOST_AGENT_LIFECYCLE = {
    * element still carrying the placeholder leaves its skeleton state.
    */
   mediaReady: 'media_ready',
+  /** A permission request reached the shared broker. */
+  permissionRequest: 'permission_request',
+  /** The broker returned a final allow or deny decision. */
+  permissionDecision: 'permission_decision',
+  /** The control plane durably accepted a user's permission response. */
+  permissionResponse: 'permission_response',
+  /** Aggregate for one agent run, including nested child runs. */
+  agentRunSummary: 'agent_run_summary',
 } as const;
 
 /**

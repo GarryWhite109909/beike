@@ -3,7 +3,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ChatNode } from '@/lib/workbench/session-store';
+import { resultImages, type ChatNode } from '@/lib/workbench/session-store';
 
 vi.mock('@/lib/workbench/agent-skills', () => ({
   useAgentSkills: () => ({ skills: [], loading: false, error: null, reload: async () => {} }),
@@ -168,5 +168,42 @@ describe('tool output renders fenced, as data', () => {
     // the session, and the fetched body is not echoed in the summary.
     expect(host.textContent).toContain('来源不在本会话内');
     expect(host.textContent).not.toContain('fetched body must stay fenced');
+  });
+});
+
+describe('tool result images', () => {
+  it('renders returned reference images or screenshots inside the expanded card', async () => {
+    const host = mount({
+      key: 'tool-images-1',
+      kind: 'tool',
+      text: '',
+      toolName: 'image_search',
+      toolState: 'done',
+      toolResultText: '{"trusted":{"attachedImages":1}}',
+      toolResultImages: [{ mimeType: 'image/jpeg', data: 'aGk=' }],
+    });
+    const button = host.querySelector('button')!;
+    expect(button.disabled).toBe(false);
+    await act(async () => button.click());
+    const image = host.querySelector('[data-testid="workbench-tool-images"] img');
+    expect(image?.getAttribute('src')).toBe('data:image/jpeg;base64,aGk=');
+  });
+
+  it('keeps only valid raster image parts within the preview budget', () => {
+    const images = Array.from({ length: 10 }, (_, index) => ({
+      type: 'image',
+      mimeType: 'image/png',
+      data: `aW1n${index}`,
+    }));
+    const extracted = resultImages({
+      content: [
+        { type: 'text', text: 'ignored' },
+        { type: 'image', mimeType: 'image/svg+xml', data: 'PHN2Zz4=' },
+        { type: 'image', mimeType: 'image/jpeg', data: 'not base64!' },
+        ...images,
+      ],
+    });
+    expect(extracted.toolResultImages).toHaveLength(8);
+    expect(extracted.toolResultImages?.[0]).toEqual({ mimeType: 'image/png', data: 'aW1n0' });
   });
 });

@@ -56,7 +56,7 @@ export type { AssetRef, AssetRefKind } from './html-asset-inventory';
 const HTTP_URL = /^https?:\/\//i;
 
 /** An audio/video source: `<video src>`, `<audio src>`, or a `<source>` inside either. */
-function isMediaSource(asset: { kind: AssetRefKind; parentTagName?: string }): boolean {
+export function isMediaSource(asset: { kind: AssetRefKind; parentTagName?: string }): boolean {
   return (
     asset.kind === 'video' ||
     asset.kind === 'audio' ||

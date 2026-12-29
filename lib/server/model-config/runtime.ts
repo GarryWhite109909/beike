@@ -234,7 +234,7 @@ export class SlotUnassignedError extends Error {
     readonly locked = false,
   ) {
     super(
-      `No model is configured for ${slot}. Set one in the model settings, or assign the slot (or an ancestor) in openmaic.yml.`,
+      `No model is configured for ${slot}. Set one in the model settings, or assign the slot (or an ancestor) in the deployment configuration.`,
     );
     this.name = 'SlotUnassignedError';
   }

@@ -1,3 +1,4 @@
+import { decodeLaunchOptions } from '@/lib/agent-runtime/launch-options';
 /**
  * Agent runtime control plane for session creation and listing.
  *
@@ -31,6 +32,7 @@ interface CreateSessionBody {
   prompt?: string;
   stageId?: string;
   skill?: string;
+  launchOptions?: unknown;
   /** Attach to an already-built classroom instead of starting a new course. */
   existingCourse?: boolean;
   /** Existing owner-library uploads to bind before the first run is queued. */
@@ -108,7 +110,7 @@ export async function POST(req: NextRequest) {
       'asr',
       'webSearch',
     ]);
-    // An EXPLICIT skill — a `?skill=` launch link, not composer UI — is
+    // An EXPLICIT skill — from a launch link or a feature chip — is
     // rejected here rather than at claim time: a session created with a typo'd
     // skill would otherwise sit queued and then quietly build an ordinary
     // conversation. The runner's `findSkill` matches a reference by id OR name
@@ -132,20 +134,11 @@ export async function POST(req: NextRequest) {
       }
       explicitSkillId = found.id;
     }
-    /**
-     * Otherwise, read the skill off the message itself.
-     *
-     * Skills are written as `/handle` TEXT — there is no chip and no skill
-     * field in the UI, because an input box is an input box. Nothing needs to
-     * parse that text for the agent (skills are listed in the system prompt
-     * and opened with pi's native `read`), but the session's `skillId` still
-     * feeds the outline-constraint pointer. So the SERVER recognises the
-     * structure in the text and records it.
-     *
-     * Forgiving by design: an unrecognised handle simply means no skill — never
-     * an error, never a fallback to a default — and the text stays in the
-     * prompt either way, so the model still sees what the user asked for.
-     */
+    const launchOptions = decodeLaunchOptions(explicitSkillId, body.launchOptions);
+    if (!launchOptions || (existingCourse && launchOptions.length)) {
+      return apiError('INVALID_REQUEST', 400, 'invalid launch options');
+    }
+    // A typed handle remains available without a feature chip.
     const skillId = explicitSkillId ?? (await inferSkillIdFromPrompt(prompt, ownerId));
 
     // Upstream classrooms do not carry an owner partition, so existing-course
@@ -158,7 +151,8 @@ export async function POST(req: NextRequest) {
     if ((await store.readRetirement(ownerId)) !== null) {
       return ownerRetiredResponse(responseHeaders);
     }
-    const hasOpeningContext = materialIds.length > 0 || decodedCourseRefs.refs.length > 0;
+    const hasOpeningContext =
+      launchOptions.length > 0 || materialIds.length > 0 || decodedCourseRefs.refs.length > 0;
     // A create racing a claim of this owner is written for the account, as if
     // it had committed just before the claim (the store forwards under the
     // owner's identity lock); a busy claim answers 503 OWNER_BUSY.
@@ -197,6 +191,7 @@ export async function POST(req: NextRequest) {
         meta.id,
         {
           text: openingText,
+          ...(launchOptions.length ? { launchOptions } : {}),
           ...(materials.length ? { materials } : {}),
           ...(decodedCourseRefs.refs.length ? { courseRefs: decodedCourseRefs.refs } : {}),
           ...(locale ? { locale } : {}),

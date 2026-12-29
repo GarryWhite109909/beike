@@ -9,7 +9,7 @@ describe('SearXNG deployment instructions', () => {
     (name) => {
       const messages = JSON.parse(readFileSync(new URL(name, locales), 'utf8'));
       const hint = messages.settings.searxngServerOnlyNotice;
-      for (const field of ['openmaic.yml', 'searxng', 'baseUrl', 'slots.webSearch']) {
+      for (const field of ['searxng', 'baseUrl', 'slots.webSearch']) {
         expect(hint).toContain(field);
       }
       expect(hint).not.toMatch(/SEARXNG_BASE_URL|server-providers\.yml/);

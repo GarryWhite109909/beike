@@ -93,6 +93,8 @@ function deps(store: CourseStore, extra: Record<string, unknown> = {}) {
     store,
     stageAccess: async () => ({ kind: 'owned' as const }),
     sessionId: 'session-a',
+    // Scope browser launches to the packaged-worker integration tests.
+    checkModel: async () => undefined,
     onCheckpoint: vi.fn(),
     synthesizeTts: vi.fn(async () => ({
       available: true,
@@ -106,6 +108,65 @@ function deps(store: CourseStore, extra: Record<string, unknown> = {}) {
 }
 
 describe('generation and deck tools', () => {
+  it.each(['pass', 'fail', 'partial', 'unavailable', 'throw'])(
+    'checks an apparatus, revises once and keeps only improvements (%s)',
+    async (outcome) => {
+      const current = state(document([]));
+      const checkModel = vi.fn(async () => {
+        const second = checkModel.mock.calls.length > 1;
+        if (outcome === 'unavailable') return undefined;
+        if (second && outcome === 'throw') throw Error('worker timeout');
+        const pass = second && outcome === 'pass';
+        return {
+          verdict: pass ? 'pass' : outcome === 'partial' ? 'partial' : 'fail',
+          kind: 'model3d',
+          profile: 'acceptance',
+          ok: pass,
+          webgl: { available: true },
+          findings: pass
+            ? []
+            : [{ id: 'drag', severity: 'error', title: 'Missing drag', detail: 'no movement' }],
+          steps: [{ id: 'drag', status: pass ? 'pass' : 'fail', label: 'drag', detail: '' }],
+          requests: { external: [], failed: [], hosted: 0 },
+          pageErrors: [],
+          screenshots: [],
+        };
+      });
+      const aiCall = vi.fn(
+        async (_system: string, user: string) =>
+          '<!doctype html><html><body><main id="experiment">' +
+          (user.includes('Missing drag') ? 'revised' : 'original') +
+          '</main></body></html>',
+      );
+      const generate = find(
+        buildGenerationTools(
+          deps(current.store, { checkModel, aiCall, generateActions: async () => [] }),
+        ),
+        'generate_scene',
+      );
+      const response = await generate.execute('test', {
+        stageId: 'stage-test',
+        order: 1,
+        title: '打点计时器',
+        type: 'interactive',
+        brief: '帮我做个打点计时器的模型',
+      } as never);
+      const attempted = !['partial', 'unavailable'].includes(outcome);
+      expect(checkModel).toHaveBeenCalledTimes(attempted ? 2 : 1);
+      expect(aiCall).toHaveBeenCalledTimes(attempted ? 2 : 1);
+      expect(current.store.putScene).toHaveBeenCalledTimes(1);
+      expect((current.get()?.scenes[0].content as { html: string }).html).toContain(
+        outcome === 'pass' ? 'revised' : 'original',
+      );
+      expect(response.details).toMatchObject({
+        modelCheck: {
+          attempted,
+          replaced: outcome === 'pass',
+          verdict: outcome === 'throw' ? 'fail' : outcome === 'unavailable' ? 'unchecked' : outcome,
+        },
+      });
+    },
+  );
   it('checks the candidate interactive page and feeds bounded errors back to the author', async () => {
     const current = state(document([]));
     const html = '<!doctype html><html><body><script>missing()</script></body></html>';
@@ -491,6 +552,74 @@ describe('generation and deck tools', () => {
     expect(elements[0]?.src).toBe('ast_generated_1');
   });
 
+  it.each([{}, { widgetOutline: { concept: '打点计时器' } }, { widgetType: 'simulation' }])(
+    'routes implicit apparatus and respects explicit choices %j',
+    async (extra) => {
+      const current = state(document([]));
+      const aiCall = vi.fn(async (_system: string, _user: string) =>
+        aiCall.mock.calls.length === 1
+          ? '<!DOCTYPE html><html><body><div id="experiment">纸带</div></body></html>'
+          : '[]',
+      );
+      const generate = find(
+        buildGenerationTools(deps(current.store, { aiCall })),
+        'generate_scene',
+      );
+      const tool = await generate.execute('teacher', {
+        stageId: 'stage-test',
+        order: 1,
+        title: '打点计时器',
+        type: 'interactive',
+        brief: '帮我做个打点计时器的模型',
+        ...extra,
+      } as never);
+      const type = 'widgetType' in extra ? 'simulation' : 'visualization3d';
+      expect(current.get()?.scenes[0]?.content).toMatchObject({ widgetType: type });
+      if (type === 'visualization3d') expect(aiCall.mock.calls[0][0]).toContain('Three.js');
+      expect(tool.details).toMatchObject({
+        htmlDownload: expect.stringContaining('/api/stages/stage-test/scenes/download?scene='),
+      });
+      expect(tool.content[0]).toMatchObject({ text: expect.stringContaining('下载独立 HTML') });
+    },
+  );
+
+  it('passes the lab layout, parts, controls and demo to the separate 3D model', async () => {
+    const current = state(document([]));
+    const prompts: string[] = [];
+    const aiCall = vi.fn(async (_system: string, user: string) => {
+      prompts.push(user);
+      if (prompts.length > 1) return '[]';
+      return '<!DOCTYPE html><html><body><div id="experiment">纸带</div></body></html>';
+    });
+    const generate = find(buildGenerationTools(deps(current.store, { aiCall })), 'generate_scene');
+    await generate.execute('lab', {
+      stageId: 'stage-test',
+      order: 1,
+      title: '打点计时器',
+      type: 'interactive',
+      brief: '首屏同时呈现纸带和启动控件',
+      widgetType: 'visualization3d',
+      widgetOutline: {
+        visualizationType: 'apparatus',
+        parts: [{ id: 'needle', name: '振针' }],
+        controls: ['纸带速度 cm/s'],
+        demoSteps: ['相等时间间隔留下点迹'],
+        designIdea: '放大纸带并保留基准刻度',
+      },
+    } as never);
+    expect(aiCall.mock.calls[0][0]).toContain('Use one simulation clock');
+    expect(aiCall.mock.calls[0][0]).toContain('opening frame');
+    for (const requirement of [
+      '首屏同时呈现纸带和启动控件',
+      '振针',
+      '纸带速度 cm/s',
+      '相等时间间隔留下点迹',
+      '放大纸带并保留基准刻度',
+    ]) {
+      expect(prompts[0]).toContain(requirement);
+    }
+  });
+
   it('passes widgetType and widgetOutline through to interactive generation', async () => {
     const current = state(document([]));
     const prompts: string[] = [];
@@ -693,6 +822,81 @@ describe('generation and deck tools', () => {
     expect(prompt).toContain('1. sin 30 = 1/2');
   });
 
+  it('combines selected page skills for a campus case and changes rules for the evidence page', async () => {
+    const { listSkills } = await import('@/lib/server/agent-runtime/skills');
+    const all = await listSkills();
+    const get = (name: string) => all.find((s) => s.name === name)!;
+    const art = get('slide-art-direction');
+    const reveal = get('slide-sequence');
+    const evidence = get('slide-evidence');
+    const current = state(document([]));
+    const users: string[] = [];
+    const aiCall = vi.fn(async (_system: string, user: string) => {
+      users.push(user);
+      return JSON.stringify({ elements: [], background: null });
+    });
+    const generate = find(
+      buildGenerationTools(
+        deps(current.store, {
+          aiCall,
+          generateActions: async () => [],
+          getActiveSkill: () => get('lecture-style'),
+          getAvailableSkills: () => [
+            art,
+            reveal,
+            evidence,
+            { ...art, name: 'custom', source: 'user', slideGuidance: 'UNTRUSTED' },
+          ],
+        }),
+      ),
+      'generate_scene',
+    );
+    const core = {
+      stageId: 'stage-test',
+      type: 'slide',
+      title: '宿舍智能窗帘',
+      brief: '大学生创新创业课。室友现在怎么固定床帘？',
+    };
+    const first = await generate.execute('case', {
+      ...core,
+      order: 1,
+      design: '夹子特写，左上留白',
+      designSkills: [art.id, reveal.id, art.id, 'custom', 'slide-diagram'],
+      media: [{ src: 'ast_dorm', description: '床帘上的夹子' }],
+    } as never);
+    expect(first.details).toMatchObject({
+      skill: 'lecture-style',
+      designSkills: [art.id, reveal.id],
+    });
+    expect(users[0]).toContain('床帘上的夹子');
+    expect(users[0]).toContain('夹子特写，左上留白');
+    expect(users[0].split(art.slideGuidance!)).toHaveLength(2);
+    expect(users[0]).toContain(reveal.slideGuidance!);
+    expect(users[0]).not.toContain('UNTRUSTED');
+    expect(users[0]).not.toContain(get('slide-diagram').slideGuidance!);
+    expect(users[0]).not.toContain(evidence.slideGuidance!);
+    expect(users[0]).not.toContain(art.content);
+    expect(users[0].split('## Design Brief')[0]).not.toContain(reveal.slideGuidance!);
+    await generate.execute('evidence', {
+      ...core,
+      order: 2,
+      brief: '虚构练习。同一批20人中5人预约，2人付款。',
+      design: '同一起点比较人数',
+      designSkills: [evidence.id],
+    } as never);
+    expect(users[1]).toContain(evidence.slideGuidance!);
+    expect(users[1]).not.toContain(art.slideGuidance!);
+    expect(users[1]).not.toContain(reveal.slideGuidance!);
+    const quiz = await generate.execute('quiz', {
+      ...core,
+      order: 3,
+      type: 'quiz',
+      designSkills: [art.id],
+    } as never);
+    expect(quiz).toMatchObject({ isError: true, details: { error: 'design-requires-slide' } });
+    expect(users).toHaveLength(2);
+  });
+
   it('generates a slide without the design section when no design is given', async () => {
     const current = state(document([]));
     const users: string[] = [];
@@ -742,23 +946,9 @@ describe('generation and deck tools', () => {
     expect(guidance).toContain('keep its established style');
   });
 
-  it('treats the opening request of a new conversation as a request for a course', () => {
-    const guidance = DSL_TOOLS_PROMPT;
-    expect(guidance).toContain(
-      'the opening request of a new conversation is a request for a course by default: build one',
-    );
-    for (const exception of [
-      'a question about a course the conversation already refers to',
-      'a question about settings or how the product works',
-      'small talk',
-      'a change to an existing course',
-    ]) {
-      expect(guidance).toContain(exception);
-    }
-    expect(guidance).toContain(
-      'When you genuinely cannot tell whether the user wants a course, ask once with ask_user',
-    );
-    expect(guidance).toContain('instead of only answering in chat');
+  it('keeps standalone work separate from classroom generation', () => {
+    expect(DSL_TOOLS_PROMPT).not.toContain('a request for a course by default');
+    expect(DSL_TOOLS_PROMPT).toContain('A standalone deliverable never needs a classroom');
   });
 
   it('gets the first page persisted before any work it does not need', () => {
@@ -825,7 +1015,7 @@ describe('generation and deck tools', () => {
       }
     ).properties.widgetOutline;
     const description =
-      'Interactive pages only: widget configuration object matching widgetType (e.g. { concept, keyVariables } for simulation, { diagramType, nodes } for diagram, { language } for code, { gameType, challenge } for game, { visualizationType, objects } for visualization3d). Must be a plain object. Defaults to { concept: title } when widgetType is set; when only widgetOutline is set, widgetType defaults to simulation.';
+      'Interactive pages only: widget configuration object matching widgetType (e.g. { concept, keyVariables } for simulation, { diagramType, nodes } for diagram, { language } for code, { gameType, challenge } for game, { visualizationType, objects } for visualization3d). Must be a plain object. Defaults to { concept: title } when widgetType is set; without widgetType, infer visualization3d for physical models and simulation otherwise.';
 
     // The model-facing schema is this JSON Schema. Type.Unknown omits `type`,
     // so providers do not require an object and models send a JSON string.
@@ -1262,5 +1452,272 @@ describe('generation and deck tools', () => {
     expect(actionsZero.details).toMatchObject({
       audio: { generated: 0, voice, failed: allFailed.failed },
     });
+  });
+  it('commits a workspace-authored interactive page without calling the page generator', async () => {
+    const current = state(document([]));
+    const html =
+      '<!doctype html><html><head><meta charset="utf-8"></head><body>' +
+      '<div id="experiment"><canvas id="stage"></canvas></div>' +
+      '<script type="application/json" id="widget-config">{"type":"visualization3d","parts":[]}</script>' +
+      '<script type="module">import * as THREE from "three"; window.__ready = Boolean(THREE);</script>' +
+      '</body></html>';
+    const key = 'a'.repeat(64);
+    const loadAuthoredHtml = vi.fn(async () => ({ html }));
+    const aiCall = vi.fn(async () => {
+      throw Error('page model must not run for an authored page');
+    });
+    const checkModel = vi.fn(async () => ({
+      verdict: 'pass' as const,
+      kind: 'model3d' as const,
+      profile: 'acceptance' as const,
+      ok: true,
+      webgl: { available: true },
+      findings: [],
+      steps: [],
+      requests: { external: [], failed: [], hosted: 0 },
+      pageErrors: [],
+      screenshots: [],
+    }));
+    const generate = find(
+      buildGenerationTools(
+        deps(current.store, {
+          loadAuthoredHtml,
+          aiCall,
+          checkModel,
+          generateActions: async () => [],
+        }),
+      ),
+      'generate_scene',
+    );
+    const response = await generate.execute(
+      'authored',
+      {
+        stageId: 'stage-test',
+        order: 1,
+        title: '双星系统',
+        type: 'interactive',
+        brief: '学生拖动部件观察轨道',
+        widgetType: 'visualization3d',
+        parts: [key],
+      } as never,
+      new AbortController().signal,
+    );
+
+    expect(loadAuthoredHtml).toHaveBeenCalledWith({ parts: [key] }, expect.any(AbortSignal));
+    // The page generator is skipped while the 3D acceptance check still runs.
+    expect(aiCall).not.toHaveBeenCalled();
+    expect(checkModel).toHaveBeenCalledOnce();
+    const scene = current.get()?.scenes[0];
+    expect(scene).toMatchObject({ type: 'interactive' });
+    const content = scene?.content as { html: string; widgetType?: string; widgetConfig?: unknown };
+    expect(content.widgetType).toBe('visualization3d');
+    expect(content.html).toContain('<canvas id="stage"></canvas>');
+    expect(content.html).toContain('type="importmap"');
+    expect(content.html).toContain('/vendor/interactive/three@');
+    expect(content.widgetConfig).toMatchObject({ type: 'visualization3d' });
+    expect(response.details).toMatchObject({
+      authored: true,
+      modelCheck: { verdict: 'pass', attempted: false, replaced: false },
+    });
+    expect((response.content[0] as { text: string }).text).toContain(
+      'Workspace-authored HTML committed unchanged.',
+    );
+  });
+
+  it('commits an authored page from a workspace project checkpoint', async () => {
+    const current = state(document([]));
+    const project = 'b'.repeat(64);
+    const loadAuthoredHtml = vi.fn(async () => ({
+      html: '<!doctype html><html><head></head><body><main id="experiment">ok</main></body></html>',
+    }));
+    const aiCall = vi.fn(async () => {
+      throw Error('page model must not run');
+    });
+    const generate = find(
+      buildGenerationTools(
+        deps(current.store, { loadAuthoredHtml, generateActions: async () => [], aiCall }),
+      ),
+      'generate_scene',
+    );
+    const response = await generate.execute(
+      'authored-project',
+      {
+        stageId: 'stage-test',
+        order: 2,
+        title: '水循环',
+        type: 'interactive',
+        brief: '拖动滑块观察蒸发',
+        widgetType: 'simulation',
+        project,
+      } as never,
+      new AbortController().signal,
+    );
+    expect(loadAuthoredHtml).toHaveBeenCalledWith({ project }, expect.any(AbortSignal));
+    expect(aiCall).not.toHaveBeenCalled();
+    expect(response).not.toMatchObject({ isError: true });
+    expect(current.get()?.scenes[0]?.content).toMatchObject({ widgetType: 'simulation' });
+    expect(current.get()?.scenes[0]?.content).toMatchObject({
+      html: expect.stringContaining('<main id="experiment">ok</main>'),
+    });
+    const text = (response.content[0] as { text: string }).text;
+    expect(text).toContain('Run verify_scene to check the classroom contract before claiming success.');
+  });
+
+  it('rejects invalid or misplaced workspace-authored page sources without writing', async () => {
+    const current = state(document([]));
+    const loadAuthoredHtml = vi.fn(async () => ({ html: '<html></html>' }));
+    const withoutLoader = find(
+      buildGenerationTools(deps(current.store, { generateActions: async () => [] })),
+      'generate_scene',
+    );
+    const noLoader = await withoutLoader.execute('no-loader', {
+      stageId: 'stage-test',
+      order: 1,
+      title: 'T',
+      type: 'interactive',
+      brief: 'B',
+      parts: ['c'.repeat(64)],
+    } as never);
+    expect(noLoader).toMatchObject({
+      isError: true,
+      details: { error: 'workspace-source-unavailable' },
+    });
+
+    const generate = find(
+      buildGenerationTools(
+        deps(current.store, { loadAuthoredHtml, generateActions: async () => [] }),
+      ),
+      'generate_scene',
+    );
+    const nonInteractive = await generate.execute('slide', {
+      stageId: 'stage-test',
+      order: 1,
+      title: 'T',
+      type: 'slide',
+      brief: 'B',
+      parts: ['c'.repeat(64)],
+    } as never);
+    expect(nonInteractive).toMatchObject({
+      isError: true,
+      details: { error: 'workspace-source-requires-interactive' },
+    });
+
+    const both = await generate.execute('both', {
+      stageId: 'stage-test',
+      order: 1,
+      title: 'T',
+      type: 'interactive',
+      brief: 'B',
+      parts: ['c'.repeat(64)],
+      project: 'd'.repeat(64),
+    } as never);
+    expect(both).toMatchObject({ isError: true, details: { error: 'ambiguous-workspace-source' } });
+
+    const badKey = await generate.execute('bad-key', {
+      stageId: 'stage-test',
+      order: 1,
+      title: 'T',
+      type: 'interactive',
+      brief: 'B',
+      parts: ['short'],
+    } as never);
+    expect(badKey).toMatchObject({ isError: true, details: { error: 'invalid-workspace-source' } });
+    expect(loadAuthoredHtml).not.toHaveBeenCalled();
+
+    const loaderError = vi.fn(async () => {
+      throw Error('Missing part in this conversation.');
+    });
+    const failing = find(
+      buildGenerationTools(
+        deps(current.store, { loadAuthoredHtml: loaderError, generateActions: async () => [] }),
+      ),
+      'generate_scene',
+    );
+    const failed = await failing.execute('missing-part', {
+      stageId: 'stage-test',
+      order: 1,
+      title: 'T',
+      type: 'interactive',
+      brief: 'B',
+      parts: ['e'.repeat(64)],
+    } as never);
+    expect(failed).toMatchObject({ isError: true, details: { error: 'workspace-source-failed' } });
+    expect(current.get()?.scenes).toHaveLength(0);
+  });
+
+  it('rejects an incomplete workspace-authored document without writing', async () => {
+    const current = state(document([]));
+    const loadAuthoredHtml = vi.fn(async () => ({ html: '<div>fragment</div>' }));
+    const generate = find(
+      buildGenerationTools(
+        deps(current.store, { loadAuthoredHtml, generateActions: async () => [] }),
+      ),
+      'generate_scene',
+    );
+    const response = await generate.execute('fragment', {
+      stageId: 'stage-test',
+      order: 1,
+      title: 'T',
+      type: 'interactive',
+      brief: 'B',
+      parts: ['f'.repeat(64)],
+    } as never);
+    expect(response).toMatchObject({ isError: true, details: { error: 'invalid-authored-html' } });
+    expect(current.get()?.scenes).toHaveLength(0);
+  });
+
+  it('keeps an authored page unchanged when the 3D check fails', async () => {
+    const current = state(document([]));
+    const html =
+      '<!doctype html><html><head></head><body><div id="experiment">authored body</div></body></html>';
+    const loadAuthoredHtml = vi.fn(async () => ({ html }));
+    const aiCall = vi.fn(async () => {
+      throw Error('page model must not rewrite an authored page');
+    });
+    const checkModel = vi.fn(async () => ({
+      verdict: 'fail' as const,
+      kind: 'model3d' as const,
+      profile: 'acceptance' as const,
+      ok: false,
+      webgl: { available: true },
+      findings: [{ id: 'drag', severity: 'error', title: 'Missing drag', detail: 'no movement' }],
+      steps: [{ id: 'drag', status: 'fail', label: 'drag', detail: '' }],
+      requests: { external: [], failed: [], hosted: 0 },
+      pageErrors: [],
+      screenshots: [],
+    }));
+    const generate = find(
+      buildGenerationTools(
+        deps(current.store, {
+          loadAuthoredHtml,
+          aiCall,
+          checkModel,
+          generateActions: async () => [],
+        }),
+      ),
+      'generate_scene',
+    );
+    const response = await generate.execute(
+      'authored-fail',
+      {
+        stageId: 'stage-test',
+        order: 1,
+        title: '打点计时器',
+        type: 'interactive',
+        brief: 'B',
+        widgetType: 'visualization3d',
+        parts: ['9'.repeat(64)],
+      } as never,
+      new AbortController().signal,
+    );
+    expect(aiCall).not.toHaveBeenCalled();
+    expect(checkModel).toHaveBeenCalledOnce();
+    const content = current.get()?.scenes[0]?.content as { html: string };
+    expect(content.html).toContain('authored body');
+    expect(response.details).toMatchObject({
+      authored: true,
+      modelCheck: { verdict: 'fail', attempted: false, replaced: false },
+    });
+    expect((response.content[0] as { text: string }).text).toContain('Missing drag');
   });
 });

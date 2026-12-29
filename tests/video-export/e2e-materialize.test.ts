@@ -214,7 +214,7 @@ interface MaterializedSample {
 }
 
 const DEFAULT_SAMPLE_LOCALE: Locale = 'en-US';
-const DEFAULT_SAMPLE_CTA = resolveVideoExportCta(undefined);
+const DEFAULT_SAMPLE_CTA = resolveVideoExportCta('courses.example.test/learn');
 
 function effectiveSampleOptions(sample: MaterializedSample) {
   const locale = sample.locale ?? DEFAULT_SAMPLE_LOCALE;
@@ -436,7 +436,7 @@ describe.skipIf(!OUT_DIR)('materialize a Hyperframes project for real-CLI E2E', 
     const mixedLabels = getVideoExportCoverLabels('en-US');
     const arabicLabels = getVideoExportCoverLabels('ar-SA');
 
-    expect(DEFAULT_SAMPLE_CTA).toEqual({ destination: 'open.maic.chat' });
+    expect(DEFAULT_SAMPLE_CTA).toEqual({ destination: 'courses.example.test/learn' });
     expect(quizHtml).toContain('data-visual-kind="quiz-question-list"');
     expect(quizHtml).not.toContain('SECRET_SAMPLE_ANALYSIS');
     for (const expected of [

@@ -156,7 +156,7 @@ async function fromTarget(
     // transport instead (lib/server/model-config/llm.ts).
     if (target.proxy) {
       throw new WorkspaceEndpointError(
-        'A proxy can only be configured by the deployment (openmaic.yml)',
+        'A proxy can only be configured by the deployment (deployment configuration)',
       );
     }
     if (
@@ -164,7 +164,7 @@ async function fromTarget(
       !acceptsWorkspaceToolBaseUrl(getSlot(slot).capability, target.registryId, target.baseUrl)
     ) {
       throw new WorkspaceEndpointError(
-        `A custom endpoint for ${slot} can only be configured by the deployment (openmaic.yml)`,
+        `A custom endpoint for ${slot} can only be configured by the deployment (deployment configuration)`,
       );
     }
     // A self-hosted preset's default endpoint is on the server's own network.
@@ -172,7 +172,7 @@ async function fromTarget(
       target.baseUrl ?? registryDefaultBaseUrl(getSlot(slot).capability, target.registryId);
     if (endpoint && isLocalEndpoint(endpoint)) {
       throw new WorkspaceEndpointError(
-        `The ${target.presetId} preset runs on the server's own network; only the deployment (openmaic.yml) can configure it`,
+        `The ${target.presetId} preset runs on the server's own network; only the deployment (deployment configuration) can configure it`,
       );
     }
   }

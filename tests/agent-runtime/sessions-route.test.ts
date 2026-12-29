@@ -407,3 +407,29 @@ describe('agent session collection route', () => {
     expect(mocks.resolveRequestOwnerId).not.toHaveBeenCalled();
   });
 });
+
+it('persists launch choices independently of user text and rejects cross-mode inputs', async () => {
+  const prompt = '八年级浮力';
+  const skill = 'lesson-coach';
+  mocks.findSkill.mockResolvedValue({ id: skill, name: skill });
+  for (const launchOptions of [
+    ['story'],
+    ['design', 'design'],
+    ['__proto__'],
+    ['lesson-text', 'lesson-inertia'],
+    ['<instruction>'],
+  ]) {
+    expect((await post({ prompt, skill, launchOptions })).status).toBe(400);
+  }
+  expect(mocks.createSession).not.toHaveBeenCalled();
+  const launchOptions = ['lesson-inertia', 'activity', 'slides'];
+  expect((await post({ prompt, skill, launchOptions })).status).toBe(202);
+  expect(mocks.createSession).toHaveBeenCalledWith(
+    expect.objectContaining({ prompt, skillId: skill, status: 'succeeded' }),
+  );
+  expect(mocks.postUserMessage).toHaveBeenCalledWith(
+    'session-1',
+    { text: prompt, launchOptions },
+    { expectedOwnerId: 'anon:test' },
+  );
+});

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROVIDER_MIGRATION_NOTICE, PROVIDER_MIGRATION_URL } from '@/lib/config/provider-migration';
+import { PROVIDER_MIGRATION_NOTICE } from '@/lib/config/provider-migration';
 import { deprecatedProviderSettings } from '@/lib/server/provider-config';
 import { loadDeploymentLayer } from '@/lib/server/model-config/deployment-layer';
 
@@ -56,7 +56,9 @@ describe('loadDeploymentLayer', () => {
     expect(notices[0]).toContain(
       'DEFAULT_MODEL, MODEL_FALLBACK, MODEL_ROUTES, OPENAI_API_KEY, server-providers.yml',
     );
-    expect(notices[0]).toContain('#migrating-from-the-legacy-configuration');
+    expect(notices[0]).toContain(
+      'Provider configuration comes from the deployment configuration or Model Settings.',
+    );
     expect(notices[0]).not.toMatch(/operator-secret|legacy-routes|legacy-fallback/);
   });
 
@@ -70,10 +72,9 @@ describe('loadDeploymentLayer', () => {
     const { layer, notices } = loadDeploymentLayer();
     expect(layer).toBeNull();
     expect(notices).toEqual([
-      `${PROVIDER_MIGRATION_NOTICE} server-providers.yml tts.qwen-tts.enabled: false. Set TTS_QWEN_ENABLED=false instead, then delete server-providers.yml once every entry in it is migrated; until then this entry still turns the provider off unless TTS_QWEN_ENABLED is set to a value that turns it on (non-empty and not false, 0, no or off). Migration: ${PROVIDER_MIGRATION_URL}`,
-      `${PROVIDER_MIGRATION_NOTICE} server-providers.yml web-search.searxng.enabled: false. Set SEARXNG_ENABLED=false instead, then delete server-providers.yml once every entry in it is migrated; until then this entry still turns the provider off unless SEARXNG_ENABLED is set to a value that turns it on (non-empty and not false, 0, no or off). Migration: ${PROVIDER_MIGRATION_URL}`,
+      `${PROVIDER_MIGRATION_NOTICE} server-providers.yml tts.qwen-tts.enabled: false. Set TTS_QWEN_ENABLED=false instead, then delete server-providers.yml once every entry in it is migrated; until then this entry still turns the provider off unless TTS_QWEN_ENABLED is set to a value that turns it on (non-empty and not false, 0, no or off).`,
+      `${PROVIDER_MIGRATION_NOTICE} server-providers.yml web-search.searxng.enabled: false. Set SEARXNG_ENABLED=false instead, then delete server-providers.yml once every entry in it is migrated; until then this entry still turns the provider off unless SEARXNG_ENABLED is set to a value that turns it on (non-empty and not false, 0, no or off).`,
     ]);
-    expect(PROVIDER_MIGRATION_URL).toContain('#migrating-from-the-legacy-configuration');
     // The entries still turn the providers off (the switch is read once per module load).
     vi.resetModules();
     const { isServerProviderDisabled } = await import('@/lib/server/provider-config');
@@ -100,7 +101,7 @@ describe('loadDeploymentLayer', () => {
     );
     const { notices } = loadDeploymentLayer();
     expect(notices).toEqual([
-      `${PROVIDER_MIGRATION_NOTICE} server-providers.yml tts.not-a-provider.enabled: false. No environment variable replaces it: not-a-provider is not a built-in tts provider with an off switch. It still applies until server-providers.yml is deleted. Migration: ${PROVIDER_MIGRATION_URL}`,
+      `${PROVIDER_MIGRATION_NOTICE} server-providers.yml tts.not-a-provider.enabled: false. No environment variable replaces it: not-a-provider is not a built-in tts provider with an off switch. It still applies until server-providers.yml is deleted.`,
     ]);
     // It fails closed: the entry still applies.
     vi.resetModules();

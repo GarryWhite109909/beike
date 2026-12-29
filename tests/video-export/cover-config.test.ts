@@ -21,8 +21,8 @@ const BIDI_CONTROL_CASES = [
 ] as const;
 
 describe('resolveVideoExportCta', () => {
-  it.each([undefined, '', '   '])('defaults an absent or blank value (%j)', (raw) => {
-    expect(resolveVideoExportCta(raw)).toEqual({ destination: 'open.maic.chat' });
+  it.each([undefined, '', '   '])('hides the CTA for an absent or blank value (%j)', (raw) => {
+    expect(resolveVideoExportCta(raw)).toBeNull();
   });
 
   it.each(['off', 'OFF', ' Off '])('disables the CTA for %j', (raw) => {

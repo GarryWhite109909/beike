@@ -1,7 +1,7 @@
 ---
 name: vocational
 title: "职业实训"
-description: Vocational / technical training courses. Plans the course as a hands-on work task with an operation flow, tool and equipment state, safety boundaries and GO/STOP judgements, instead of a concept lecture. Use when the requirement names a real occupational task, a piece of equipment, a clinical or industrial procedure, or a certification skill.
+description: Vocational / technical training courses. Plans the course as a hands-on work task with an operation flow, tool and equipment state, safety boundaries and GO/STOP judgements, instead of a concept lecture. Use when the requirement names a real occupational task, a piece of equipment, a clinical or industrial procedure, or a certification skill. 适用于职业教育、实训与操作流程课程（职业岗位任务、设备操作、临床或工业流程、技能考证）。
 ---
 
 # Vocational task-engine course design

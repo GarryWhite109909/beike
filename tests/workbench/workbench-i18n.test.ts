@@ -10,7 +10,7 @@ import {
 } from '@/lib/i18n/workbench';
 import { supportedLocales } from '@/lib/i18n/locales';
 import { MATERIAL_EXTRACTION_REASON_CODES } from '@/lib/types/material-extraction-failure';
-import { skillDisplayLabel, skillTitle } from '@/lib/workbench/agent-skills';
+import { skillDescription, skillDisplayLabel, skillTitle } from '@/lib/workbench/agent-skills';
 
 const en = createWorkbenchTranslator('en-US');
 
@@ -240,6 +240,20 @@ describe('built-in skill names', () => {
       const title = skillTitle({ name: handle, source: 'builtin' }, t);
       expect(title, `${handle} has no ${locale.code} title`).toBeTruthy();
       expect(title, `${handle} renders its ${locale.code} copy key`).not.toMatch(/^workbench\./);
+    }
+  });
+
+  it.each(handles)('%s tells a reader what it does in every locale', (handle) => {
+    for (const locale of supportedLocales) {
+      const t = createWorkbenchTranslator(locale.code);
+      const description = skillDescription({ name: handle, source: 'builtin' }, t);
+      // Product copy, not the SKILL.md selection contract: a fallback here
+      // means the card would show machine notes instead of a sentence a
+      // teacher can act on.
+      expect(description, `${handle} has no ${locale.code} description`).toBeTruthy();
+      expect(description, `${handle} renders its ${locale.code} copy key`).not.toMatch(
+        /^workbench\./,
+      );
     }
   });
 

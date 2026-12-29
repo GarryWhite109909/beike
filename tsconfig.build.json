@@ -4,6 +4,7 @@
   "exclude": [
     "node_modules",
     "dist",
+    "output",
     "packages/*/src",
     "packages/docs",
     "openclaw",

@@ -149,7 +149,7 @@ export interface Visualization3DInteraction {
 
 export interface Visualization3DConfig extends WidgetConfigBase {
   type: 'visualization3d';
-  visualizationType: 'molecular' | 'solar' | 'anatomy' | 'geometry' | 'physics' | 'custom';
+  visualizationType: 'molecular' | 'solar' | 'anatomy' | 'geometry' | 'physics' | 'apparatus' | 'custom';
   description: string;
   objects: Visualization3DObject[];
   interactions?: Visualization3DInteraction[];

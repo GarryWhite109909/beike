@@ -10,7 +10,7 @@ it('returns migration instructions instead of requesting the voice list', async 
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({
     errorCode: 'INVALID_REQUEST',
-    error: expect.stringContaining('#migrating-from-the-legacy-configuration'),
+    error: expect.stringContaining('Use the built-in Azure voice list'),
   });
   expect(fetch).not.toHaveBeenCalled();
 });

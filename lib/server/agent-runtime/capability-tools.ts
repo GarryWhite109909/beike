@@ -51,7 +51,8 @@ export type CapabilityRequirement =
   | 'web_fetch'
   | 'voice_registration'
   | 'render_service'
-  | 'interactive_runtime_check';
+  | 'interactive_runtime_check'
+  | 'interactive_verify';
 
 export interface CapabilityDependentTool<
   TParameters extends TSchema = TSchema,
@@ -77,6 +78,24 @@ export interface ResolvedCapabilityMap {
   isAvailable(capability: CapabilityRequirement): boolean;
 }
 
+async function resolveSearchConnection(workspaceId: string | null): Promise<WebSearchCapability | null> {
+  try {
+    return await resolveWebSearchCapability(workspaceId);
+  } catch (error) {
+    log.warn('Web search capability resolution failed:', error);
+    return null;
+  }
+}
+
+async function resolveFetchConnection(workspaceId: string | null): Promise<MediaConnection | null> {
+  try {
+    return await resolveWebFetchCapability(workspaceId);
+  } catch (error) {
+    log.warn('Web fetch capability resolution failed:', error);
+    return null;
+  }
+}
+
 async function resolveMediaSlotConnection(
   slot: 'tts' | 'image' | 'video',
   ownerId?: string,
@@ -89,6 +108,8 @@ async function resolveMediaSlotConnection(
   }
 }
 
+import { desktopVerifierAvailable } from './desktop-verify';
+
 export async function resolveRunnerCapabilities({
   ownerId,
   workspaceId,
@@ -98,8 +119,8 @@ export async function resolveRunnerCapabilities({
 }): Promise<ResolvedCapabilityMap> {
   const [search, fetchConnection, ttsConnection, imageConnection, videoConnection, renderService] =
     await Promise.all([
-      resolveWebSearchCapability(workspaceId),
-      resolveWebFetchCapability(workspaceId),
+      resolveSearchConnection(workspaceId),
+      resolveFetchConnection(workspaceId),
       resolveMediaSlotConnection('tts', ownerId),
       resolveMediaSlotConnection('image', ownerId),
       resolveMediaSlotConnection('video', ownerId),
@@ -120,6 +141,11 @@ export async function resolveRunnerCapabilities({
       renderService.enabled &&
       renderService.interactiveRuntimeCheck === true &&
       renderService.interactiveRuntimeHostedLibraries === true,
+    // verify_scene needs the acceptance endpoint, which an older render service
+    // does not have; a deployment without it must not see a tool that can only fail.
+    interactive_verify:
+      (renderService.enabled && renderService.interactiveVerify === true) ||
+      desktopVerifierAvailable(),
   };
 
   return {
@@ -148,6 +174,7 @@ export function createCapabilityMap(
     voice_registration: false,
     render_service: false,
     interactive_runtime_check: false,
+    interactive_verify: false,
     ...available,
   };
   return {

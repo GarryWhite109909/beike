@@ -6,7 +6,7 @@
  */
 
 import { proxyFetch } from '@/lib/server/proxy-fetch';
-import type { WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
+import type { WebSearchFreshness, WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
 export { formatSearchResultsAsContext } from './format';
 
 const TAVILY_DEFAULT_BASE_URL = 'https://api.tavily.com';
@@ -25,10 +25,11 @@ export async function searchWithTavily(params: {
   query: string;
   apiKey: string;
   maxResults?: number;
+  freshness?: WebSearchFreshness;
   baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
-  const { query, apiKey, maxResults = 5, baseUrl, signal } = params;
+  const { query, apiKey, maxResults = 5, freshness, baseUrl, signal } = params;
 
   // Tavily rejects queries over 400 characters with a 400 error
   const truncatedQuery = query.slice(0, TAVILY_MAX_QUERY_LENGTH);
@@ -44,6 +45,7 @@ export async function searchWithTavily(params: {
       search_depth: 'basic',
       max_results: maxResults,
       include_answer: 'basic',
+      ...(freshness ? { time_range: freshness } : {}),
     }),
     ...(signal ? { signal } : {}),
   });
@@ -62,6 +64,7 @@ export async function searchWithTavily(params: {
       url: string;
       content: string;
       score: number;
+      published_date?: string;
     }>;
   };
 
@@ -70,6 +73,7 @@ export async function searchWithTavily(params: {
     url: r.url,
     content: r.content,
     score: r.score,
+    ...(r.published_date ? { publishedAt: r.published_date } : {}),
   }));
 
   return {

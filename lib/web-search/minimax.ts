@@ -131,6 +131,7 @@ export async function searchWithMiniMax(params: {
         url,
         content: item.snippet || item.summary || item.content || item.date || '',
         score: 0,
+        ...(item.date ? { publishedAt: item.date } : {}),
       };
     })
     .filter((source) => source.url)

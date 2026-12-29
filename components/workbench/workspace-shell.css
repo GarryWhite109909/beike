@@ -232,7 +232,7 @@
 
 .dark .ws-canvas {
   background-image:
-    radial-gradient(62% 36% at 50% 43%, rgba(167, 139, 250, 0.075), rgba(167, 139, 250, 0) 70%),
+    radial-gradient(62% 36% at 50% 43%, rgba(102, 196, 213, 0.075), rgba(102, 196, 213, 0) 70%),
     radial-gradient(36% 22% at 50% 47%, rgba(226, 232, 240, 0.045), rgba(226, 232, 240, 0) 72%),
     var(--ws-grain);
 }
@@ -465,7 +465,17 @@
 
 .ws-row-fail {
   display: inline-flex;
+  align-items: center;
+  max-width: 6.5em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ws-fail) 10%, transparent);
   color: var(--ws-fail);
+  font-size: 10.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The agent is waiting on the teacher's answer: the accent, not an alarm. */
@@ -735,8 +745,8 @@
 }
 
 /* ── The hero lockup ─────────────────────────────────────────────────────
-   The workspace's identity mark, not its billboard. `logo-horizontal.png` is
-   1232×269, so an unsized `<img>` renders at 269px tall and turns the page
+   The workspace's identity mark, not its billboard. The horizontal logo is
+   wider than the column, so an unsized `<img>` renders far too tall and turns the page
    into a splash screen — the height below is what keeps the composer the
    protagonist. Fixed pixels, deliberately: a viewport-relative hero grows on
    a wide monitor, which is exactly where a 760px column can least afford it.
@@ -781,14 +791,14 @@
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  filter: drop-shadow(0 6px 14px rgba(124, 58, 237, 0.22))
+  filter: drop-shadow(0 6px 14px rgba(20, 121, 168, 0.22))
     drop-shadow(0 1px 2px rgba(15, 23, 42, 0.1));
   user-select: none;
   -webkit-user-drag: none;
 }
 
 .dark .ws-hero-mark {
-  filter: drop-shadow(0 6px 18px rgba(167, 139, 250, 0.26))
+  filter: drop-shadow(0 6px 18px rgba(102, 196, 213, 0.26))
     drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
 }
 
@@ -1220,6 +1230,19 @@
 /* The last column carries no right seam — it ends at the window. */
 .ws-pane-last {
   box-shadow: none;
+}
+
+/* Keep the existing chat draft and send actions available over a maximized file. */
+.ws-root[data-preview-expanded] [data-testid='workbench-composer-footer'] {
+  position: fixed;
+  inset: auto 0 10px;
+  margin-inline: auto;
+  width: min(680px, 90vw);
+  z-index: 45;
+  background: transparent;
+}
+.ws-root[data-preview-expanded] [data-testid='workbench-composer-footer'] > [aria-hidden='true'] {
+  display: none;
 }
 
 /* Pane headers. One row, one height for every pane (`--ws-pane-head-h`), the
@@ -1928,6 +1951,17 @@
   border-color: rgba(255, 255, 255, 0.1);
 }
 
+.ws-nav-group {
+  margin: 10px 0 2px;
+  padding: 8px 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--ws-ink-mute) 18%, transparent);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ws-ink-mute);
+  line-height: 1;
+}
+
 .ws-nav-item {
   display: flex;
   align-items: center;
@@ -1948,7 +1982,7 @@
 }
 
 .ws-nav-item:hover {
-  background: rgba(124, 58, 237, 0.06);
+  background: rgba(20, 121, 168, 0.06);
   color: var(--ws-ink);
 }
 
@@ -1962,7 +1996,7 @@
 }
 
 .ws-rail[data-variant='drawer'] .ws-new:hover {
-  background: rgba(167, 139, 250, 0.08);
+  background: rgba(102, 196, 213, 0.08);
   transform: none;
   box-shadow: none;
 }
@@ -1997,7 +2031,7 @@
 }
 
 .dark .ws-nav-item:hover {
-  background: rgba(167, 139, 250, 0.08);
+  background: rgba(102, 196, 213, 0.08);
 }
 
 .dark .ws-nav-item[aria-current='page'] {
@@ -2046,7 +2080,7 @@
 .ws-avatar {
   overflow: visible;
   color: #fff;
-  background: linear-gradient(135deg, #c4b5fd, #8b5cf6);
+  background: linear-gradient(135deg, #90d8df, #28a99d);
 }
 
 .ws-avatar img {
@@ -2081,12 +2115,12 @@
 
 .ws-account:hover,
 .ws-account[data-state='open'] {
-  background: rgba(124, 58, 237, 0.07);
+  background: rgba(20, 121, 168, 0.07);
 }
 
 .dark .ws-account:hover,
 .dark .ws-account[data-state='open'] {
-  background: rgba(167, 139, 250, 0.1);
+  background: rgba(102, 196, 213, 0.1);
 }
 
 .ws-account:focus-visible,
@@ -2120,7 +2154,7 @@
 }
 
 .ws-account-mini[data-state='open'] {
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
+  box-shadow: 0 0 0 3px rgba(20, 121, 168, 0.18);
 }
 
 .ws-account-signin {
@@ -2133,15 +2167,15 @@
   height: 34px;
   padding: 0 14px;
   border-radius: 10px;
-  background: #7c3aed;
+  background: #1479a8;
   color: #fff;
   font-size: 13.5px;
   font-weight: 600;
-  box-shadow: 0 4px 12px -4px rgba(124, 58, 237, 0.6);
+  box-shadow: 0 4px 12px -4px rgba(20, 121, 168, 0.6);
 }
 
 .ws-account-signin:hover {
-  background: #6d28d9;
+  background: #10658d;
 }
 
 .ws-account-more {
@@ -2334,7 +2368,7 @@
 }
 
 .dark .ws-account-summary {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.16), rgba(59, 130, 246, 0.1));
+  background: linear-gradient(135deg, rgba(40, 169, 157, 0.16), rgba(59, 130, 246, 0.1));
   color: rgb(241 245 249);
 }
 
@@ -2365,7 +2399,7 @@
 
 .ws-mini-seg-on {
   background: #fff;
-  color: #7c3aed;
+  color: #1479a8;
   box-shadow: 0 1px 2px rgba(25, 25, 60, 0.08);
 }
 
@@ -2375,7 +2409,7 @@
 
 .dark .ws-mini-seg-on {
   background: rgba(255, 255, 255, 0.12);
-  color: #c4b5fd;
+  color: #90d8df;
 }
 
 .ws-mini-seg-on svg,
@@ -2437,7 +2471,7 @@
 }
 
 .ws-page-btn:hover:not(:disabled) {
-  border-color: rgba(124, 58, 237, 0.3);
+  border-color: rgba(20, 121, 168, 0.3);
   color: var(--ws-ink);
 }
 
@@ -2540,7 +2574,7 @@
 }
 
 .dark .ws-course-card-blank {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.12), rgba(59, 130, 246, 0.08));
+  background: linear-gradient(135deg, rgba(40, 169, 157, 0.12), rgba(59, 130, 246, 0.08));
 }
 
 .ws-course-card-status {
@@ -2611,7 +2645,7 @@
 }
 
 .ws-head-icon:hover:not(:disabled) {
-  background: rgba(124, 58, 237, 0.08);
+  background: rgba(20, 121, 168, 0.08);
   color: var(--ws-ink);
 }
 
@@ -2656,12 +2690,12 @@
 }
 
 .ws-head-chat:hover {
-  background: rgba(124, 58, 237, 0.08);
+  background: rgba(20, 121, 168, 0.08);
   border-color: var(--ws-accent);
 }
 
 .dark .ws-head-chat:hover {
-  background: rgba(167, 139, 250, 0.12);
+  background: rgba(102, 196, 213, 0.12);
 }
 
 .ws-head-chat:focus-visible {
@@ -2694,7 +2728,7 @@
 }
 
 .ws-gh-pill:hover {
-  border-color: rgba(124, 58, 237, 0.3);
+  border-color: rgba(20, 121, 168, 0.3);
   color: var(--ws-ink);
 }
 
@@ -2723,10 +2757,10 @@
 }
 
 .dark .ws-root .ws-composer {
-  border-color: rgba(167, 139, 250, 0.28);
+  border-color: rgba(102, 196, 213, 0.28);
   background-color: rgba(15, 23, 42, 0.82);
   box-shadow:
-    0 10px 40px -14px rgba(139, 92, 246, 0.35),
+    0 10px 40px -14px rgba(40, 169, 157, 0.35),
     0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
@@ -2944,7 +2978,7 @@
   height: 28px;
   padding: 0 12px;
   border-radius: 8px;
-  background: #7c3aed;
+  background: #1479a8;
   font-size: 12.5px;
   font-weight: 500;
   color: #fff;
@@ -2979,7 +3013,7 @@
 .ws-page-btn-primary,
 .dark .ws-page-btn-primary {
   border-color: transparent;
-  background: #7c3aed;
+  background: #1479a8;
   color: #fff;
 }
 

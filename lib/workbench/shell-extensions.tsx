@@ -49,12 +49,18 @@ export interface WorkbenchShellNavItem {
   readonly id: string;
   readonly label: string;
   readonly icon: WorkbenchShellIcon;
-  readonly render?: () => ReactNode;
+  readonly render?: (onLeave: () => void) => ReactNode;
   readonly href?: string;
   readonly external?: boolean;
   readonly onSelect?: () => void;
   /** A short tag at the row's end, such as "New". Hidden in the folded rail. */
   readonly tag?: string;
+  /**
+   * Optional group heading shown above this item in the expanded rail. Items
+   * with the same group stay together; built-in destinations render first.
+   * Hidden in the folded rail.
+   */
+  readonly group?: string;
 }
 
 /** An entry in the account menu, shown in its own group above the settings. */

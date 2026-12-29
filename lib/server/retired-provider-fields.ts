@@ -1,4 +1,3 @@
-import { PROVIDER_MIGRATION_URL } from '@/lib/config/provider-migration';
 import { apiError } from '@/lib/server/api-response';
 
 export function hasRequestField(value: unknown): boolean {
@@ -19,6 +18,6 @@ export function retiredProviderFieldsResponse(
   return apiError(
     'INVALID_REQUEST',
     400,
-    `Remove deprecated provider fields: ${present.join(', ')}. Configure providers and slots in OpenMAIC instead. Migration: ${PROVIDER_MIGRATION_URL}`,
+    `Remove deprecated provider fields: ${present.join(', ')}. Configure providers and slots in the deployment configuration instead.`,
   );
 }

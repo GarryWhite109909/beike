@@ -33,6 +33,10 @@ export const WORKSPACE_VIEW_PARAM = 'view';
 export const WORKSPACE_LIBRARY_VIEW = 'library';
 /** The owner's course library ("My courses"). */
 export const WORKSPACE_COURSES_VIEW = 'courses';
+/** The user-visible browser workspace. */
+export const WORKSPACE_BROWSER_VIEW = 'browser';
+/** The page a browser tab is showing. Only read (and written) with `view=browser`. */
+export const WORKSPACE_URL_PARAM = 'url';
 
 /**
  * Whether a string can name a main-area page. Built-in pages and the pages a
@@ -56,6 +60,13 @@ export interface WorkspacePanes {
    * leaving the page puts the workspace back as it was. Absent means none.
    */
   readonly view?: string;
+  /**
+   * The page a browser tab shows. Only meaningful with `view: 'browser'`, and
+   * only ever an absolute http(s) URL: a browser tab with no URL is the
+   * new-tab page. It survives leaving the browser for another page, so coming
+   * back to it finds the same page rather than an empty one.
+   */
+  readonly url?: string;
 }
 
 /**
@@ -76,6 +87,51 @@ export const NO_COURSE_TABS: WorkspaceCourseTabs = {
 };
 
 export const NO_PANES: WorkspacePanes = { sessionId: null, courseId: null };
+
+/** A new tab: the browser surface with nothing loaded — the new-tab page. */
+export const NEW_TAB_PANES: WorkspacePanes = {
+  sessionId: null,
+  courseId: null,
+  view: WORKSPACE_BROWSER_VIEW,
+};
+
+/**
+ * The new-tab page: a browser tab with no page and nothing else open. A browser
+ * view opened over a conversation or a course is NOT this — that one is the
+ * browser panel beside its pane, with an empty address bar.
+ */
+export function isNewTabPanes(panes: WorkspacePanes): boolean {
+  return (
+    panes.view === WORKSPACE_BROWSER_VIEW &&
+    !panes.url &&
+    panes.sessionId === null &&
+    panes.courseId === null
+  );
+}
+
+/**
+ * An absolute http(s) URL, or null. Anything else — a `javascript:`/`data:`
+ * URL, a string that is not a URL at all — is refused rather than guessed at:
+ * this value is loaded in an iframe and mirrored into a shareable link. A bare
+ * host gets `https://`, except loopback hosts, which get `http://`.
+ */
+export function normalizeBrowserUrl(value: string): string | null {
+  const raw = value.trim();
+  if (!raw) return null;
+  const loopback = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/.*)?$/iu.test(raw);
+  const candidate = loopback
+    ? `http://${raw}`
+    : /^[a-z][a-z\d+.-]*:/iu.test(raw)
+      ? raw
+      : `https://${raw}`;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
 
 /** The minimal read surface of `URLSearchParams` / Next's `ReadonlyURLSearchParams`. */
 export interface ParamReader {
@@ -98,10 +154,15 @@ function readParam(search: ParamReader, name: string): string | null {
 
 export function readWorkspacePanes(search: ParamReader): WorkspacePanes {
   const view = readParam(search, WORKSPACE_VIEW_PARAM);
+  const url =
+    view === WORKSPACE_BROWSER_VIEW
+      ? normalizeBrowserUrl(readParam(search, WORKSPACE_URL_PARAM) ?? '')
+      : null;
   return {
     sessionId: readParam(search, WORKSPACE_SESSION_PARAM),
     courseId: readParam(search, WORKSPACE_COURSE_PARAM),
     ...(view && isWorkspaceViewId(view) ? { view } : {}),
+    ...(url ? { url } : {}),
   };
 }
 
@@ -119,6 +180,11 @@ export function workspaceHref(panes: WorkspacePanes): string {
     parts.push(`${WORKSPACE_COURSE_PARAM}=${encodeURIComponent(panes.courseId)}`);
   }
   if (panes.view) parts.push(`${WORKSPACE_VIEW_PARAM}=${encodeURIComponent(panes.view)}`);
+  // A page remembered behind another view is not in the link: the URL says what
+  // is on screen, and only a browser tab can be on that page.
+  if (panes.view === WORKSPACE_BROWSER_VIEW && panes.url) {
+    parts.push(`${WORKSPACE_URL_PARAM}=${encodeURIComponent(panes.url)}`);
+  }
   return parts.length === 0 ? WORKSPACE_PATH : `${WORKSPACE_PATH}?${parts.join('&')}`;
 }
 
@@ -135,7 +201,8 @@ export function samePanes(a: WorkspacePanes, b: WorkspacePanes): boolean {
   return (
     a.sessionId === b.sessionId &&
     a.courseId === b.courseId &&
-    (a.view ?? null) === (b.view ?? null)
+    (a.view ?? null) === (b.view ?? null) &&
+    (a.url ?? null) === (b.url ?? null)
   );
 }
 
@@ -288,6 +355,16 @@ export function withView(panes: WorkspacePanes, view: string | null): WorkspaceP
   return view ? { ...underneath, view } : underneath;
 }
 
+/**
+ * Point the browser at a page (or, with `null`, at nothing — the new-tab page
+ * on a fresh tab). The panes underneath stay exactly as they are.
+ */
+export function withBrowserUrl(panes: WorkspacePanes, url: string | null): WorkspacePanes {
+  const normalized = url ? normalizeBrowserUrl(url) : null;
+  const { url: _dropped, ...rest } = panes;
+  return { ...rest, view: WORKSPACE_BROWSER_VIEW, ...(normalized ? { url: normalized } : {}) };
+}
+
 /** The attached job owns only the active course, never a background tab. */
 export function agentOwnsActiveCourse(
   panes: WorkspacePanes,
@@ -391,13 +468,14 @@ export function parseCollapsed(stored: string | null, fallback = false): boolean
 
 /**
  * Whether the navigation rail starts folded when the teacher has never set it.
- * Folded on the home surface (#1957: the home page is the workspace with its
- * sidebar collapsed by default); every deep link keeps the expanded default.
- * Decided once, from the panes the workspace was entered with — the rail does
- * not fold or unfold by itself as panes open afterwards.
+ *
+ * Never. The sidebar is the workspace's primary navigation on every surface,
+ * home included: a first visit that hides it behind a 60px strip is a workspace
+ * nobody can find their way around. A folded rail stays folded — it is a
+ * remembered preference, and this only answers for a teacher who has none.
  */
-export function defaultNavCollapsed(entry: WorkspacePanes): boolean {
-  return workspaceLayout(entry) === 'home' && !entry.view;
+export function defaultNavCollapsed(): boolean {
+  return false;
 }
 
 export interface PaneCollapse {
@@ -426,6 +504,10 @@ export interface WorkspaceRender {
    * (mounted ones stay mounted, hidden) and no reopen tab shows.
    */
   readonly view: string | null;
+  /** The browser is in the main area — beside the conversation, or alone. */
+  readonly browser: boolean;
+  /** The main area is the new-tab page: a fresh browser tab with nothing loaded. */
+  readonly newTab: boolean;
 }
 
 /**
@@ -450,6 +532,26 @@ export function resolveWorkspaceRender(input: {
 }): WorkspaceRender {
   const { panes, collapse } = input;
 
+  if (panes.view === WORKSPACE_BROWSER_VIEW) {
+    // A fresh tab with nothing loaded is the new-tab page and nothing else. Any
+    // other browser tab shows the page; the conversation sits beside it when one
+    // is attached (or asked for), and folds to its strip like it does anywhere.
+    const newTab = isNewTabPanes(panes);
+    const chatOpen = !newTab && (panes.sessionId !== null || input.draftConversation === true);
+    const chatFolded = chatOpen && collapse.chat;
+    return {
+      navRail: collapse.nav,
+      chat: chatOpen && !chatFolded,
+      chatTab: chatFolded,
+      classroom: false,
+      classroomTab: false,
+      home: false,
+      view: null,
+      browser: true,
+      newTab,
+    };
+  }
+
   // Before playback: full-screen playback belongs to a classroom on screen,
   // and the page covers the classroom.
   if (panes.view) {
@@ -461,6 +563,8 @@ export function resolveWorkspaceRender(input: {
       classroomTab: false,
       home: false,
       view: panes.view,
+      browser: false,
+      newTab: false,
     };
   }
 
@@ -476,6 +580,8 @@ export function resolveWorkspaceRender(input: {
       classroomTab: false,
       home: false,
       view: null,
+      browser: false,
+      newTab: false,
     };
   }
 
@@ -500,5 +606,7 @@ export function resolveWorkspaceRender(input: {
     classroomTab: courseOpen && collapse.classroom,
     home,
     view: null,
+    browser: false,
+    newTab: false,
   };
 }

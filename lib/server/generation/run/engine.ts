@@ -225,6 +225,7 @@ export function learnerProfileText(input: GenerationRunInput): string | undefine
 export function runRequirements(input: GenerationRunInput, webSearch: boolean): UserRequirements {
   return {
     requirement: input.requirement,
+    ...(input.lessonReference ? { lessonReference: input.lessonReference } : {}),
     ...(input.learnerProfile?.nickname ? { userNickname: input.learnerProfile.nickname } : {}),
     ...(input.learnerProfile?.bio ? { userBio: input.learnerProfile.bio } : {}),
     ...(webSearch ? { webSearch: true } : {}),

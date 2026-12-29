@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { buildSubagentTools } from '@/lib/server/agent-runtime/task-tools';
+import { createInitialSessionState, foldEvent } from '@/lib/workbench/session-store';
+import { TaskProgressPanel } from '@/components/workbench/chat/task-progress';
+import { createWorkbenchTranslator } from '@/lib/i18n/workbench';
+import type { PersistedAgentSessionEvent } from '@openmaic/storage';
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
@@ -69,7 +76,7 @@ async function readNonHeartbeatChunk(
 ): Promise<string> {
   for (;;) {
     const chunk = await readChunk(reader);
-    if (chunk !== ': ping\n\n') return chunk;
+    if (chunk !== ': ping\n\n' && !chunk.startsWith(': replaying')) return chunk;
   }
 }
 
@@ -87,6 +94,51 @@ afterEach(() => {
 });
 
 describe('GET per-session events', () => {
+  it('replays a delegated task through the owner stream into the progress panel', async () => {
+    vi.useRealTimers();
+    const events: PersistedAgentSessionEvent[] = [];
+    const tools = buildSubagentTools({
+      sessionId: 'session-1',
+      streamFn: vi.fn() as never,
+      createFsTools: () => [],
+      createIsolatedWorkspace: async () => { throw new Error('private setup details'); },
+      taskEventLog: {
+        readEventsAfter: async () => [],
+        appendControlEvent: async (_session, event) => {
+          events.push({ ...event, attempt: 1, id: events.length + 1 });
+          return events.length;
+        },
+      },
+    });
+    const started = await tools[0]!.execute('start', {
+      agent_name: 'worker', description: 'Verify the activity', prompt: 'private brief', background: true,
+    });
+    const { taskId } = started.details as { taskId: string };
+    await tools.find((tool) => tool.name === 'task_output')!.execute('read', { taskId, waitMs: 1000 });
+    mocks.readEventsAfterForReplay.mockResolvedValueOnce({ events, scanned: events.length });
+    const reader = (await call()).body!.getReader();
+    try {
+      let view = createInitialSessionState();
+      for (const event of events) {
+        const chunk = await readNonHeartbeatChunk(reader);
+        expect(chunk).toContain('event: subagent_task_state');
+        expect(chunk).not.toContain('private');
+        const frame = JSON.parse(chunk.split('data: ')[1]!);
+        expect(frame.id).toBe(event.id);
+        view = { ...view, ...foldEvent(view, frame) };
+      }
+      const html = renderToStaticMarkup(createElement(TaskProgressPanel, {
+        tasks: view.backgroundTasks, steps: view.workSteps, t: createWorkbenchTranslator('en-US'),
+        onRequest: vi.fn(), disabled: false,
+      }));
+      expect(html).toContain('Verify the activity');
+      expect(html).toContain('Failed');
+      expect(html).toContain('Ask for review');
+      expect(html).not.toContain('Ask to stop');
+    } finally {
+      await reader.cancel();
+    }
+  });
   it('preserves an anonymous owner cookie on the SSE response', async () => {
     mocks.resolveRequestOwnerId.mockImplementationOnce((_request, responseHeaders: Headers) => {
       responseHeaders.set('Set-Cookie', 'anonymous_id=test; Path=/; HttpOnly');

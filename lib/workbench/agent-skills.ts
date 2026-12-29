@@ -2,11 +2,19 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { forgetRememberedSkills } from './remembered-skills';
+import { skillTitle } from './skill-copy';
 import {
   defaultWorkbenchTranslator,
   type WorkbenchCopyKey,
   type WorkbenchTranslator,
 } from '@/lib/i18n/workbench';
+
+/**
+ * The display name and the readable description of one skill live in
+ * `./skill-copy`: they are pure and shared with the server-side market, which
+ * cannot import this module (it owns React hooks and the registry cache).
+ */
+export { skillDescription, skillTitle } from './skill-copy';
 
 export interface AgentSkillInfo {
   /** Stable internal id submitted to APIs (usk_* for a user Skill). */
@@ -144,27 +152,6 @@ export function useAgentSkills(): RegistrySnapshot & { reload: () => Promise<voi
     await invalidateAgentSkills();
   }, []);
   return { ...snapshot, reload };
-}
-
-/**
- * A built-in skill's display name in the reader's language.
- *
- * The registry ships `title:` from the skill's frontmatter, which is one string
- * for every locale — so the product copy for the skills it installs itself lives
- * in `workbench.skill.title.<handle>` and wins here. The frontmatter stays the
- * fallback: a user Skill is named by its author, and a built-in one whose copy
- * has not landed yet still reads as itself instead of as a key.
- */
-export function skillTitle(
-  skill: { readonly name: string; readonly title?: string | null; readonly source?: string },
-  t: WorkbenchTranslator = defaultWorkbenchTranslator,
-): string | undefined {
-  if (skill.source !== 'user') {
-    const key: WorkbenchCopyKey = `workbench.skill.title.${skill.name}`;
-    const localized = t(key);
-    if (localized !== key) return localized;
-  }
-  return skill.title?.trim() || undefined;
 }
 
 /**

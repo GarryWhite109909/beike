@@ -168,7 +168,7 @@ export function translateLegacyConfig(
           JSON.stringify(existing.credentials) !== JSON.stringify(checked.data.credentials)
         ) {
           notices.push(
-            `${section}.${registryId} conflicts with the existing provider "${id}"; this entry is not carried over. Use separate provider ids in openmaic.yml for separate accounts`,
+            `${section}.${registryId} conflicts with the existing provider "${id}"; this entry is not carried over. Use separate provider ids in the deployment configuration for separate accounts`,
           );
           rejected.add(`${section}.${registryId}`);
         }
@@ -182,7 +182,7 @@ export function translateLegacyConfig(
     for (const registryId of disabled ?? []) {
       if (!isKnown(capability, registryId)) continue;
       notices.push(
-        `${section}.${registryId} is switched off by the operator; openmaic.yml has no such switch, so leave it out or set its slot to null`,
+        `${section}.${registryId} is switched off by the operator; the deployment configuration has no such switch, so leave it out or set its slot to null`,
       );
     }
   }
@@ -229,7 +229,7 @@ export function translateLegacyConfig(
     // A fallback belongs to an assignment, and without DEFAULT_MODEL there is
     // none to hold it: calls that retried on MODEL_FALLBACK stop retrying.
     notices.push(
-      'MODEL_FALLBACK is not carried over without DEFAULT_MODEL, so calls that retried on it no longer do; set the llm slot with a fallback in openmaic.yml',
+      'MODEL_FALLBACK is not carried over without DEFAULT_MODEL, so calls that retried on it no longer do; set the llm slot with a fallback in the deployment configuration',
     );
   }
 
@@ -259,7 +259,7 @@ export function translateLegacyConfig(
     // agent's image tool failed on it before): never another vendor instead.
     if (section === 'image' && settings.defaultImageProvider && !preferred) {
       notices.push(
-        `DEFAULT_IMAGE_PROVIDER "${settings.defaultImageProvider}" has no usable configuration, so no image model is assigned; set the image slot in openmaic.yml`,
+        `DEFAULT_IMAGE_PROVIDER "${settings.defaultImageProvider}" has no usable configuration, so no image model is assigned; set the image slot in the deployment configuration`,
       );
       continue;
     }

@@ -7,7 +7,7 @@
 
 import { createLogger } from '@/lib/logger';
 import { proxyFetch } from '@/lib/server/proxy-fetch';
-import type { WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
+import type { WebSearchFreshness, WebSearchResult, WebSearchSource } from '@/lib/types/web-search';
 import { normalizeWebSearchQuery } from './utils';
 
 const log = createLogger('SearXNG');
@@ -17,12 +17,17 @@ const SEARXNG_HEADERS: Record<string, string> = {
   'User-Agent': 'Mozilla/5.0 (compatible; OpenMAIC/1.0; +https://github.com/THU-MAIC/OpenMAIC)',
 };
 
-export function buildSearxngSearchUrl(baseUrl: string, query: string): string {
+export function buildSearxngSearchUrl(
+  baseUrl: string,
+  query: string,
+  freshness?: WebSearchFreshness,
+): string {
   const trimmed = baseUrl.replace(/\/+$/, '');
   const root = trimmed.endsWith('/search') ? trimmed.slice(0, -'/search'.length) : trimmed;
   const url = new URL(`${root}/search`);
   url.searchParams.set('q', query);
   url.searchParams.set('format', 'json');
+  if (freshness) url.searchParams.set('time_range', freshness);
   return url.toString();
 }
 
@@ -51,10 +56,11 @@ function mapSearxngResult(
 export async function searchWithSearxng(params: {
   query: string;
   maxResults?: number;
+  freshness?: WebSearchFreshness;
   baseUrl?: string;
   signal?: AbortSignal;
 }): Promise<WebSearchResult> {
-  const { query: rawQuery, maxResults = 5, baseUrl, signal } = params;
+  const { query: rawQuery, maxResults = 5, freshness, baseUrl, signal } = params;
   const query = normalizeWebSearchQuery(rawQuery);
 
   if (!baseUrl?.trim()) {
@@ -62,7 +68,7 @@ export async function searchWithSearxng(params: {
   }
 
   const startedAt = Date.now();
-  const requestUrl = buildSearxngSearchUrl(baseUrl, query);
+  const requestUrl = buildSearxngSearchUrl(baseUrl, query, freshness);
   const res = await proxyFetch(requestUrl, {
     method: 'GET',
     headers: SEARXNG_HEADERS,

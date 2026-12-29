@@ -41,9 +41,13 @@ export function usePromptSeed() {
   const send = useCallback((text: string) => {
     setSeed({ key: nextPromptSeedKey(), text, send: true });
   }, []);
+  /** Put the text in the composer without sending it, so the teacher can edit first. */
+  const fill = useCallback((text: string) => {
+    setSeed({ key: nextPromptSeedKey(), text });
+  }, []);
   const consume = useCallback((key: number) => {
     setSeed((current) => (current?.key === key ? null : current));
   }, []);
   const clear = useCallback(() => setSeed(null), []);
-  return { seed, send, consume, clear };
+  return { seed, send, fill, consume, clear };
 }
